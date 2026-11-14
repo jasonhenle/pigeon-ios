@@ -386,6 +386,20 @@ struct PigeonClient {
         try await send("PATCH", "/privacy", body: PrivacyPatch(shareData: on))
     }
 
+    // MARK: Pigeon Report
+
+    func reportPairing() async throws -> ReportPairing { try await send("GET", "/report") }
+
+    func setReportPairing(_ body: ReportPairingBody) async throws -> ReportPairing {
+        try await send("PUT", "/report", body: body)
+    }
+
+    func tmdbStatus() async throws -> TmdbStatus { try await send("GET", "/tmdb") }
+
+    func installTmdb(_ creds: TmdbCredentials) async throws -> TmdbStatus {
+        try await send("PUT", "/tmdb", body: creds)
+    }
+
     func patchPigeonSettings(_ patch: PigeonSettingsPatch) async throws -> PigeonSettings {
         try await send("PATCH", "/pigeon-settings", body: patch)
     }

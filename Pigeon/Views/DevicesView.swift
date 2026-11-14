@@ -43,6 +43,7 @@ struct DevicesView: View {
                             .buttonStyle(.plain)
                             .simultaneousGesture(TapGesture().onEnded { store.selectedID = d.id })
                         }
+                        ReportLinkTile()
                         Text("App version \(Self.appVersion)")
                             .font(Theme.ui(13)).foregroundStyle(Theme.secondaryText)
                             .frame(maxWidth: .infinity).padding(.top, 8)
@@ -150,6 +151,8 @@ private struct DevicePage: View {
     @State private var confirmRemove = false
     /// Setup on the device is not finished (the user left the wizard with "Later").
     @State private var setupPending = false
+    /// The Pigeon has no TMDb key and this app couldn't give it one: no artwork until it has one.
+    @State private var tmdbMissing = false
     /// Bumped after a reset so everything re-reads the device.
     @State private var reload = 0
 
@@ -169,6 +172,7 @@ private struct DevicePage: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if !reachable { offlineBanner }
                     if setupPending { finishSetup }
+                    if tmdbMissing && reachable { artworkOff }
                     if hasSettings {
                         NavigationLink { ClockSettingsView(model: settings) } label: {
                             PigeonClockSettingsButton(settings: settings.data)
@@ -253,6 +257,19 @@ private struct DevicePage: View {
             .tile(selected: true)
         }
         .buttonStyle(.plain)
+    }
+
+    private var artworkOff: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "photo.badge.exclamationmark").foregroundStyle(Theme.bad)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Artwork is off").font(Theme.uiBold(18)).foregroundStyle(.white)
+                Text("This Pigeon has no TMDb key, so it can't show posters or backdrops. Update Pigeon Remote, then open this Pigeon again.")
+                    .font(Theme.ui(14)).foregroundStyle(Theme.secondaryText)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tile()
     }
 
     private func linkTile<Destination: View>(_ title: String, _ note: String,
@@ -375,6 +392,9 @@ private struct DevicePage: View {
         }
         if caps.contains("setup"), let s = try? await client.setup() {
             setupPending = !s.isDone
+        }
+        if caps.contains("tmdb_credentials") {
+            tmdbMissing = await TmdbProvisioner.ensure(client) == .missing
         }
     }
 

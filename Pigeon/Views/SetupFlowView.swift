@@ -160,6 +160,8 @@ final class SetupFlowModel: ObservableObject {
 
     private func beginWizard() async {
         guard let client else { phase = .failed("This Pigeon isn't paired with this device."); return }
+        // First thing, so artwork works on the Pigeon while the rest of setup runs.
+        _ = await TmdbProvisioner.ensure(client)
         do {
             let s = try await client.setup()
             skipped = s.skipped

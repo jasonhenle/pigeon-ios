@@ -214,6 +214,8 @@ struct ClaimView: View {
 /// the same as scanning it with the Camera app.
 struct QRScanSheet: View {
     @EnvironmentObject private var setup: SetupCoordinator
+    @EnvironmentObject private var linker: ReportLinker
+    @EnvironmentObject private var store: DeviceStore
     @Environment(\.dismiss) private var dismiss
     @State private var access = AVCaptureDevice.authorizationStatus(for: .video)
     @State private var notice: String?
@@ -263,6 +265,13 @@ struct QRScanSheet: View {
     }
 
     private func handle(_ code: String) {
+        // The Link Pigeon Remote code shown by Pigeon Report on a Mac.
+        if let url = URL(string: code), let link = ReportLinkCode(url: url) {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            Task { await linker.accept(link, store: store) }
+            dismiss()
+            return
+        }
         guard let url = URL(string: code), setup.open(url) else {
             notice = "That isn't a Pigeon setup code. Scan the code on the Pigeon's Welcome screen."
             return

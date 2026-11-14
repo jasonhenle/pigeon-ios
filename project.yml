@@ -11,13 +11,17 @@ settings:
     # separately). Info.plist reads these. Every iOS change bumps both together:
     # MARKETING_VERSION 0.1.N and CURRENT_PROJECT_VERSION N (a test checks they agree).
     # Then run tools/sync-pigeon-ios.sh.
-    MARKETING_VERSION: "0.1.20"
-    CURRENT_PROJECT_VERSION: "20"
+    MARKETING_VERSION: "0.1.22"
+    CURRENT_PROJECT_VERSION: "22"
 targets:
   Pigeon:
     type: application
     platform: iOS
     sources: [Pigeon]
+    # TMDb key for new Pigeons, from the gitignored Config/Secrets.xcconfig (see Config/Pigeon.xcconfig).
+    configFiles:
+      Debug: Config/Pigeon.xcconfig
+      Release: Config/Pigeon.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jasonhenle.pigeon
@@ -47,9 +51,11 @@ targets:
             CFBundleURLSchemes: [pigeon]
         NSCameraUsageDescription: Pigeon Remote scans the code on a Pigeon's screen to set it up.
         NSLocalNetworkUsageDescription: Pigeon Remote finds and controls the Pigeon devices on your home network.
-        NSBonjourServices: [_pigeon._tcp]
+        NSBonjourServices: [_pigeon._tcp, _pigeon-report._tcp]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        PigeonTMDbAPIKey: "$(PIGEON_TMDB_API_KEY)"
+        PigeonTMDbReadToken: "$(PIGEON_TMDB_READ_TOKEN)"
   PigeonTests:
     type: bundle.unit-test
     platform: iOS

@@ -36,9 +36,14 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>PigeonTMDbAPIKey</key>
+	<string>$(PIGEON_TMDB_API_KEY)</string>
+	<key>PigeonTMDbReadToken</key>
+	<string>$(PIGEON_TMDB_READ_TOKEN)</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_pigeon._tcp</string>
+		<string>_pigeon-report._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Pigeon Remote scans the code on a Pigeon's screen to set it up.</string>

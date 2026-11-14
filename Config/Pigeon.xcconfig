@@ -1,0 +1,10 @@
+// Build settings for Pigeon Remote. Committed: no secrets here.
+//
+// The TMDb key the app installs on new Pigeons (TmdbProvisioner) comes from
+// Secrets.xcconfig next to this file, which is gitignored: both repos are public.
+// tools/sync-pigeon-ios.sh writes it from ~/.pigeon_0_6 when it is missing. Without it the
+// app builds and runs, and a Pigeon with no key shows "Artwork is off".
+PIGEON_TMDB_API_KEY =
+PIGEON_TMDB_READ_TOKEN =
+
+#include? "Secrets.xcconfig"

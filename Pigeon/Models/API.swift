@@ -130,6 +130,36 @@ struct PrivacyPatch: Codable, Equatable {
     var shareData: Bool
 }
 
+// MARK: Pigeon Report pairing (`/report`)
+
+/// Where a Pigeon sends its reports (`GET /report`; never includes the token).
+struct ReportPairing: Codable, Equatable {
+    var paired: Bool
+    var serverId: String?
+    var name: String?
+}
+
+/// `PUT /report`: pair the Pigeon with a Pigeon Report server.
+struct ReportPairingBody: Codable, Equatable {
+    var serverId: String
+    var fingerprint: String
+    var token: String
+    var url: String
+    var name: String
+}
+
+/// `GET /tmdb`: whether the Pigeon has a TMDb key (never the key itself).
+struct TmdbStatus: Codable, Equatable {
+    var configured: Bool
+    var source: String?
+}
+
+/// `PUT /tmdb` body. Either field may be left out.
+struct TmdbCredentials: Codable, Equatable {
+    var apiKey: String?
+    var readToken: String?
+}
+
 // MARK: Now playing history
 
 /// One title or track the Pigeon has shown (`GET /history`), newest first.
