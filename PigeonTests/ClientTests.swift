@@ -15,6 +15,14 @@ final class StubURLProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
+/// Fails every request the way URLSession does when the pin check refuses a certificate.
+final class CancelledURLProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() { client?.urlProtocol(self, didFailWithError: URLError(.cancelled)) }
+    override func stopLoading() {}
+}
+
 final class ClientTests: XCTestCase {
     private func client(token: String? = "pgt_x") -> PigeonClient {
         let cfg = URLSessionConfiguration.ephemeral
@@ -87,6 +95,29 @@ final class ClientTests: XCTestCase {
         do { _ = try await client().suggest("a"); XCTFail() } catch {
             XCTAssertEqual(error as? PigeonError, .api(status: 400, code: "bad_request", message: "q must be at least 2 characters."))
         }
+    }
+
+    func testRefusedCertificateSaysTheIdentityChanged() async {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.protocolClasses = [CancelledURLProtocol.self]
+        let c = PigeonClient(host: "10.0.4.226", port: 8780, token: "pgt_x", session: URLSession(configuration: cfg))
+        PinMismatches.note(host: "10.0.4.226")
+        do { _ = try await c.status(); XCTFail() } catch {
+            XCTAssertEqual(error as? PigeonError, .certificateChanged)
+            XCTAssertTrue(error.localizedDescription.contains("Remove it and add it again"))
+        }
+        // Without a refused certificate a cancel is still just a cancel.
+        do { _ = try await c.status(); XCTFail() } catch { XCTAssertTrue(error is CancellationError) }
+    }
+
+    func testPinMismatchNoteExpiresAndMatchesIPv6Brackets() {
+        let t = Date()
+        PinMismatches.note(host: "fe80::1", at: t)
+        XCTAssertTrue(PinMismatches.take(host: "[FE80::1]", now: t.addingTimeInterval(1)))
+        XCTAssertFalse(PinMismatches.take(host: "fe80::1", now: t.addingTimeInterval(1)))  // consumed
+        PinMismatches.note(host: "10.0.0.9", at: t)
+        XCTAssertFalse(PinMismatches.take(host: "10.0.0.9", now: t.addingTimeInterval(30)))
+        XCTAssertFalse(PinMismatches.take(host: nil))
     }
 
     func testSSEParser() {

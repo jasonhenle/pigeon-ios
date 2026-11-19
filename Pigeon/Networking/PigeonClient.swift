@@ -6,6 +6,9 @@ enum PigeonError: LocalizedError, Equatable {
     case api(status: Int, code: String, message: String)
     case transport(String)
     case decoding(String)
+    /// The Pigeon answered with a different certificate than the one saved when it was added
+    /// (it was reset, reinstalled, or another device now has its address).
+    case certificateChanged
 
     var errorDescription: String? {
         switch self {
@@ -13,6 +16,8 @@ enum PigeonError: LocalizedError, Equatable {
         case .api(_, _, let message): return message
         case .transport: return "Can't reach this Pigeon. Pigeon Remote works when this device is on the same Wi-Fi as the Pigeon."
         case .decoding(let m): return "Unexpected reply from the device. \(m)"
+        case .certificateChanged:
+            return "This Pigeon's identity has changed since it was added, so Pigeon Remote won't connect to it. Remove it and add it again."
         }
     }
 }
@@ -39,10 +44,38 @@ final class PinnedSessionDelegate: NSObject, URLSessionDelegate {
               let trust = challenge.protectionSpace.serverTrust,
               let leaf = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first,
               Self.fingerprint(of: leaf) == fingerprint else {
+            // Refuse, and remember why: URLSession reports this as a plain "cancelled".
+            PinMismatches.note(host: challenge.protectionSpace.host)
             completionHandler(.cancelAuthenticationChallenge, nil)
             return
         }
         completionHandler(.useCredential, URLCredential(trust: trust))
+    }
+}
+
+/// Hosts whose certificate just failed the pin, so a refused request can say so instead of looking
+/// like one the app cancelled itself.
+enum PinMismatches {
+    private static let lock = NSLock()
+    private static var seen: [String: Date] = [:]
+
+    static func note(host: String, at date: Date = Date()) {
+        lock.lock(); defer { lock.unlock() }
+        seen[normalize(host)] = date
+    }
+
+    /// Whether `host` refused the pin in the last few seconds (consumes the note).
+    static func take(host: String?, now: Date = Date()) -> Bool {
+        guard let host else { return false }
+        lock.lock(); defer { lock.unlock() }
+        let key = normalize(host)
+        guard let at = seen[key] else { return false }
+        seen[key] = nil
+        return now.timeIntervalSince(at) < 10
+    }
+
+    private static func normalize(_ host: String) -> String {
+        host.trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased()
     }
 }
 
@@ -136,6 +169,9 @@ struct PigeonClient {
         catch {
             // The app gave up on the request itself (a view went away, a stream reconnected):
             // that says nothing about the Pigeon.
+            if (error as? URLError)?.code == .cancelled, !Task.isCancelled, PinMismatches.take(host: req.url?.host) {
+                throw PigeonError.certificateChanged
+            }
             if error is CancellationError || (error as? URLError)?.code == .cancelled || Task.isCancelled {
                 throw CancellationError()
             }
@@ -463,6 +499,9 @@ struct PigeonClient {
                         if let ev = parser.feed(line: line) { continuation.yield(ev) }
                     }
                     continuation.finish()
+                } catch let e as URLError where e.code == .cancelled && !Task.isCancelled
+                            && PinMismatches.take(host: e.failingURL?.host) {
+                    continuation.finish(throwing: PigeonError.certificateChanged)
                 } catch {
                     continuation.finish(throwing: error)
                 }
