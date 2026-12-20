@@ -59,6 +59,9 @@ struct NowPlayingArtView: View {
     var aspect: CGFloat = 16.0 / 9.0
     /// False when the Pigeon has its backdrop turned off (or is in dark mode): black behind a title.
     var backdrop = true
+    /// The Now Playing screen preview: the logo sits in the Pigeon's own title-treatment box
+    /// (``NowPlayingGeometry/titleBox``) at the size the Pigeon draws it, not a thumbnail's.
+    var pigeonScreen = false
 
     var body: some View {
         GeometryReader { geo in
@@ -90,6 +93,50 @@ struct NowPlayingArtView: View {
 
     /// The title treatment, centered like Pigeon's; plain text when TMDb has no logo.
     @ViewBuilder private func titleLogo(_ size: CGSize) -> some View {
+        if pigeonScreen {
+            screenTitleLogo(size)
+        } else {
+            thumbnailTitleLogo(size)
+        }
+    }
+
+    /// As the Pigeon draws it (zone 11): scaled to fit ``NowPlayingGeometry/titleBox`` (as wide as
+    /// the box allows, shorter only if too tall) and centered in it. No shadow: the Pigeon adds none.
+    private func screenTitleLogo(_ size: CGSize) -> some View {
+        let box = NowPlayingGeometry.titleBox(in: size)
+        return ZStack {
+            LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
+            Group {
+                if let url = artwork.logoUrl.flatMap(URL.init(string:)) {
+                    AsyncImage(url: url) { phase in
+                        if let image = phase.image {
+                            if artwork.logoWhite {
+                                image.renderingMode(.template).resizable().scaledToFit().foregroundStyle(.white)
+                            } else {
+                                image.resizable().scaledToFit()
+                            }
+                        } else if phase.error != nil {
+                            screenFallbackTitle(box.size)
+                        } else {
+                            Color.clear
+                        }
+                    }
+                } else {
+                    screenFallbackTitle(box.size)
+                }
+            }
+            .frame(width: box.width, height: box.height)
+            .position(x: box.midX, y: box.midY)
+        }
+    }
+
+    /// The Pigeon's text-only title (no TMDb logo): Sharp Sans, as big as fits the box.
+    private func screenFallbackTitle(_ box: CGSize) -> some View {
+        Text(title).font(Theme.uiBold(box.height * 0.32)).foregroundStyle(.white)
+            .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.2)
+    }
+
+    @ViewBuilder private func thumbnailTitleLogo(_ size: CGSize) -> some View {
         ZStack {
             // Pigeon dims the backdrop so the logo reads.
             LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
@@ -140,9 +187,26 @@ struct NowPlayingArtView: View {
 
 extension NowPlayingArtView {
     init(nowPlaying np: NowPlaying, client: PigeonClient?, compact: Bool = false,
-         aspect: CGFloat = 16.0 / 9.0, backdrop: Bool = true) {
+         aspect: CGFloat = 16.0 / 9.0, backdrop: Bool = true, pigeonScreen: Bool = false) {
         self.init(title: np.title ?? "", subtitle: np.isMusic ? np.musicSubtitle : "", artwork: np.artwork,
-                  isMusic: np.isMusic, client: client, compact: compact, aspect: aspect, backdrop: backdrop)
+                  isMusic: np.isMusic, client: client, compact: compact, aspect: aspect, backdrop: backdrop,
+                  pigeonScreen: pigeonScreen)
+    }
+}
+
+/// Where Pigeon's Now Playing puts things, in its 1280 x 800 design space.
+enum NowPlayingGeometry {
+    static let design = CGSize(width: 1280, height: 800)
+    /// The title treatment's box: zone 11 (44, 34, 1190 x 488) inset 40 at the sides, 8 at the
+    /// top and bottom. Matches `_zone11_art_box` in pigeon/widgets/view_circles.py (zone 11 alt,
+    /// the only Now Playing layout), which fits the TT into it and centers it.
+    static let titleBox = CGRect(x: 84, y: 42, width: 1110, height: 472)
+
+    /// ``titleBox`` scaled to a preview of `size` (same 16:10 shape as the Pigeon).
+    static func titleBox(in size: CGSize) -> CGRect {
+        let sx = size.width / design.width, sy = size.height / design.height
+        return CGRect(x: titleBox.minX * sx, y: titleBox.minY * sy,
+                      width: titleBox.width * sx, height: titleBox.height * sy)
     }
 }
 

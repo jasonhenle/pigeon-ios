@@ -230,9 +230,12 @@ private struct SampleNowPlayingScreen: View {
                 Image(systemName: "film").font(.system(size: 420, weight: .ultraLight))
                     .foregroundStyle(.white.opacity(0.12)).rotationEffect(.degrees(-12)).position(x: 1010, y: 250)
             }
-            Text("MOVIE TITLE").font(Theme.uiBold(150)).foregroundStyle(.white)
-                .fixedSize().shadow(color: .black.opacity(0.6), radius: 16)
-                .position(x: 640, y: 300)
+            // In the Pigeon's title-treatment box, as wide as it allows, like a real title.
+            let box = NowPlayingGeometry.titleBox
+            Text("MOVIE TITLE").font(Theme.uiBold(400)).foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.05)
+                .frame(width: box.width, height: box.height)
+                .position(x: box.midX, y: box.midY)
         }
     }
 }
@@ -266,7 +269,8 @@ struct NowPlayingScreenPreview: View {
         let np = live.nowPlaying.flatMap { $0.title?.isEmpty == false ? $0 : nil }
         ZStack {
             if let np {
-                NowPlayingArtView(nowPlaying: np, client: live.client, aspect: 1.6, backdrop: look.backdrop)
+                NowPlayingArtView(nowPlaying: np, client: live.client, aspect: 1.6, backdrop: look.backdrop,
+                                  pigeonScreen: true)
             } else {
                 PigeonScreenFrame { SampleNowPlayingScreen(backdrop: look.backdrop) }
             }
