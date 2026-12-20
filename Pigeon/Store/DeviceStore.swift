@@ -9,6 +9,8 @@ struct KnownDevice: Codable, Identifiable, Hashable {
     var port: Int
     /// Certificate pin learned when the device was paired (nil for devices paired before TLS existed).
     var pin: TLSPin?
+
+    static let removeNote = "The Pigeon keeps working. Add it again with its on-screen code."
 }
 
 /// The app's registry of claimed devices. Tokens live in the Keychain, the rest in UserDefaults.

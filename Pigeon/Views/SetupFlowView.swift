@@ -3,11 +3,17 @@ import UIKit
 
 /// First-run setup, started by scanning a Pigeon's Welcome screen (or after pairing one that still
 /// needs setup): find it on the network, pair, then location, player, audio, done.
+///
+/// A Pigeon with no network puts its own hotspot in the QR code: join that, pair over it, send the
+/// home Wi-Fi (`PUT /wifi`), then find the Pigeon again on the home network and carry on. The same
+/// path reconnects a set-up Pigeon showing "Wi-Fi lost" (no pairing: this device already has its token).
 @MainActor
 final class SetupFlowModel: ObservableObject {
     enum Phase: Equatable {
         case connecting(String)
         case failed(String)
+        /// Choose the network the Pigeon should join (it is reached over its own hotspot).
+        case wifi
         case location
         case player
         case audio
@@ -30,9 +36,33 @@ final class SetupFlowModel: ObservableObject {
     @Published var askShareData = false
     private(set) var deviceID: String?
 
+    // Wi-Fi over the Pigeon's hotspot
+    @Published private(set) var wifi: WifiStatus?
+    @Published private(set) var wifiChoice: String?
+    @Published private(set) var otherNetwork = false
+    @Published var otherName = ""
+    @Published var wifiPassword = ""
+    /// The Pigeon was already set up and lost its network ("Wi-Fi lost"), rather than first-run setup.
+    @Published private(set) var recovery = false
+    /// The network the Pigeon joined from here, for the last screen.
+    @Published private(set) var joinedSSID: String?
+    var joiner: HotspotJoining = SystemHotspot()
+    static let hotspotAddress = "10.42.0.1"
+    /// How long to look for the Pigeon on the home network after sending it there.
+    static let homeSearchSeconds: TimeInterval = 50
+    private var hotspot: SetupLink.Hotspot?
+    /// The Pigeon's address on its hotspot, from the QR code.
+    private var hotspotHome: (host: String, port: Int)?
+    /// Set while this device talks to the Pigeon over its hotspot.
+    private var hotspotAddr: (host: String, port: Int)?
+
     private var store: DeviceStore?
+    private var browser: DeviceBrowser?
     private var client: PigeonClient? {
         guard let store, let id = deviceID, let d = store.devices.first(where: { $0.id == id }) else { return nil }
+        if let a = hotspotAddr {  // not its saved address, and no Connectivity bookkeeping: this is temporary
+            return PigeonClient(host: a.host, port: a.port, token: store.token(for: id), pin: d.pin)
+        }
         return store.client(for: d)
     }
 
@@ -56,8 +86,21 @@ final class SetupFlowModel: ObservableObject {
         return settings?.timezoneChoices.contains(tz) == true ? tz : nil
     }
 
+    /// The connect-and-pair work. The model owns it, not the view's `.task`: SwiftUI can cancel a view's
+    /// task when the screen briefly disappears (iOS's "Join Wi-Fi" prompt), which would abandon setup and
+    /// drop the hotspot halfway through a join. Only `close()` cancels it.
+    private var flow: Task<Void, Never>?
+
     func start(_ request: SetupCoordinator.Request, store: DeviceStore, browser: DeviceBrowser) async {
+        guard flow == nil else { return }
+        let work = Task { await self.run(request, store: store, browser: browser) }
+        flow = work
+        await work.value
+    }
+
+    private func run(_ request: SetupCoordinator.Request, store: DeviceStore, browser: DeviceBrowser) async {
         self.store = store
+        self.browser = browser
         switch request {
         case .device(let id):
             deviceID = id
@@ -72,6 +115,10 @@ final class SetupFlowModel: ObservableObject {
     // MARK: Connect and pair
 
     private func connect(_ link: SetupLink, store: DeviceStore, browser: DeviceBrowser) async {
+        if let hs = link.hotspot {
+            await connectOverHotspot(link, hs, store: store)
+            return
+        }
         phase = .connecting("Looking for \(link.name)…")
         browser.start()
         var addr: (host: String, port: Int)?
@@ -97,13 +144,71 @@ final class SetupFlowModel: ObservableObject {
                             + "the Pigeon, then scan the code again.")
             return
         }
+        await pair(link, at: addr, store: store)
+    }
+
+    /// The Pigeon has no network: join its hotspot, then pair over it.
+    private func connectOverHotspot(_ link: SetupLink, _ hs: SetupLink.Hotspot, store: DeviceStore) async {
+        phase = .connecting("Joining \(link.name)'s Wi-Fi…")
+        let a = (host: link.host ?? Self.hotspotAddress, port: link.port ?? 8780)
+        do {
+            try await joiner.join(ssid: hs.ssid, passphrase: hs.passphrase)
+        } catch HotspotJoinError.declined {
+            phase = .failed(HotspotJoinError.declined.localizedDescription)
+            return
+        } catch {
+            // iOS can refuse the join yet already be on that network (the user joined it in Settings):
+            // the Pigeon answering is the real test.
+            guard await reach(a, id: link.deviceID, seconds: 5) else {
+                phase = .failed(error.localizedDescription)
+                return
+            }
+        }
+        hotspot = hs
+        hotspotHome = a
+        // iOS can report a join that hasn't happened yet: wait until the Pigeon itself answers.
+        phase = .connecting("Connecting to \(link.name)…")
+        guard await reach(a, id: link.deviceID, seconds: 20) else {
+            fail("Joined \(link.name)'s Wi-Fi but couldn't reach it. Scan the code on the Pigeon's screen again.")
+            return
+        }
+        hotspotAddr = a
+        await pair(link, at: a, store: store)
+    }
+
+    /// Whether the Pigeon with `id` answers at `a` within `seconds`.
+    private func reach(_ a: (host: String, port: Int), id: String, seconds: TimeInterval) async -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        while Date() < deadline {
+            if Task.isCancelled { return false }
+            let hello: Hello? = try? await PigeonClient(host: a.host, port: a.port).send("GET", "/hello", timeout: 3)
+            if hello?.id == id { return true }
+            try? await Task.sleep(for: .milliseconds(700))
+        }
+        return false
+    }
+
+    /// Leave the Pigeon's hotspot (iOS goes back to the home network) and fail with `message`.
+    private func fail(_ message: String) {
+        leaveHotspot()
+        phase = .failed(message)
+    }
+
+    private func leaveHotspot() {
+        if let hs = hotspot { joiner.leave(ssid: hs.ssid) }
+        hotspot = nil
+        hotspotAddr = nil
+    }
+
+    /// Pair at `addr` (or pick up a pairing this device already has), then the next step.
+    private func pair(_ link: SetupLink, at addr: (host: String, port: Int), store: DeviceStore) async {
         deviceID = link.deviceID
 
         // Already paired with this device (setup was interrupted): pick up where it stopped.
         if store.devices.contains(where: { $0.id == link.deviceID }), store.token(for: link.deviceID) != nil {
-            store.updateAddress(id: link.deviceID, host: addr.host, port: addr.port)
+            if hotspotAddr == nil { store.updateAddress(id: link.deviceID, host: addr.host, port: addr.port) }
             if (try? await client?.setup()) != nil {
-                await beginWizard()
+                await afterPairing()
                 return
             }
         }
@@ -113,11 +218,11 @@ final class SetupFlowModel: ObservableObject {
         do {
             hello = try await PigeonClient(host: addr.host, port: addr.port).hello()
         } catch {
-            phase = .failed(error.localizedDescription)
+            fail(error.localizedDescription)
             return
         }
         guard hello.id == link.deviceID else {
-            phase = .failed("A different Pigeon answered. Scan the code again.")
+            fail("A different Pigeon answered. Scan the code again.")
             return
         }
         // The fingerprint came from the Pigeon's screen, so it is trusted as is; only the port comes
@@ -125,7 +230,7 @@ final class SetupFlowModel: ObservableObject {
         var pin: TLSPin?
         if let fp = link.fingerprint {
             guard let tls = hello.tls else {
-                phase = .failed("Couldn't connect to \(link.name) securely. Scan the code again.")
+                fail("Couldn't connect to \(link.name) securely. Scan the code again.")
                 return
             }
             pin = TLSPin(port: tls.port, fingerprint: fp)
@@ -133,8 +238,13 @@ final class SetupFlowModel: ObservableObject {
             pin = hello.tls?.pin
         }
         guard let code = link.code else {
-            phase = .failed("\(link.name) is being set up from another device. Finish there, or factory reset "
-                            + "the Pigeon to start over.")
+            if link.hotspot != nil, hello.setup?.isDone == true {
+                fail("\(link.name) is paired with another iPhone or iPad. Reconnect it from that device, or "
+                     + "factory reset the Pigeon to start over.")
+            } else {
+                fail("\(link.name) is being set up from another device. Finish there, or factory reset "
+                     + "the Pigeon to start over.")
+            }
             return
         }
         do {
@@ -144,16 +254,179 @@ final class SetupFlowModel: ObservableObject {
             store.add(KnownDevice(id: r.device.id, name: r.device.name, product: hello.product,
                                   host: addr.host, port: addr.port, pin: pin), token: r.token)
         } catch PigeonError.transport {
-            phase = .failed("Couldn't connect to \(link.name) securely. Scan the code again.")
+            fail("Couldn't connect to \(link.name) securely. Scan the code again.")
             return
         } catch PigeonError.api(_, "not_claimed", _) {
-            phase = .failed("That code has expired. Scan the code on the Pigeon's screen again.")
+            fail("That code has expired. Scan the code on the Pigeon's screen again.")
             return
         } catch {
-            phase = .failed(error.localizedDescription)
+            fail(error.localizedDescription)
             return
         }
-        await beginWizard()
+        await afterPairing()
+    }
+
+    private func afterPairing() async {
+        if hotspot != nil { await beginWifi() } else { await beginWizard() }
+    }
+
+    // MARK: Wi-Fi (over the Pigeon's hotspot)
+
+    private func beginWifi() async {
+        guard let client else { fail("This Pigeon isn't paired with this device."); return }
+        phase = .connecting("Checking Wi-Fi…")
+        do {
+            let w = try await client.wifi()
+            wifi = w
+            let done = (try? await client.setup())?.isDone ?? false
+            recovery = w.mode == "recovery" || done
+            if w.state == "failed", !w.error.isEmpty { errorText = Self.joinErrorText(w.error, ssid: w.ssid) }
+            if wifiChoice == nil, w.networks.contains(where: { $0.ssid == w.ssid }) { wifiChoice = w.ssid }
+            phase = .wifi
+        } catch {
+            fail(error.localizedDescription)
+        }
+    }
+
+    func choose(_ ssid: String) {
+        wifiChoice = ssid
+        otherNetwork = false
+        errorText = nil
+    }
+
+    func chooseOther() {
+        otherNetwork = true
+        wifiChoice = nil
+        errorText = nil
+    }
+
+    /// The name to send: the network picked from the list, or the one typed.
+    var chosenSSID: String? {
+        let name = otherNetwork ? otherName : (wifiChoice ?? "")
+        return name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : name
+    }
+
+    /// A password field is shown: typed networks may be secured; listed ones say so.
+    var needsPassword: Bool {
+        if otherNetwork { return true }
+        guard let c = wifiChoice else { return false }
+        return wifi?.networks.first { $0.ssid == c }?.secured ?? true
+    }
+
+    var canJoin: Bool { chosenSSID != nil && !busy }
+
+    /// What is wrong with a join before sending it, in words; `nil` when it can go.
+    static func wifiProblem(ssid: String, password: String, secured: Bool) -> String? {
+        if ssid.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Choose a network." }
+        if ssid.utf8.count > 32 { return "That network name is too long." }
+        if password.isEmpty { return secured ? "Enter the password for \(ssid)." : nil }
+        let hex64 = password.count == 64 && password.allSatisfy(\.isHexDigit)
+        if !(8...63).contains(password.count) && !hex64 { return "Wi-Fi passwords are 8 to 63 characters." }
+        return nil
+    }
+
+    /// The Pigeon's reason for a failed join (`GET /wifi` `error`), in words.
+    static func joinErrorText(_ reason: String, ssid: String) -> String {
+        let name = ssid.isEmpty ? "that network" : ssid
+        switch reason {
+        case "incorrect password": return "The password for \(name) didn't work. Check it and try again."
+        case "network not found":
+            return "The Pigeon couldn't find \(name). Check the name (capitals matter) and that the Pigeon is in range."
+        case "not allowed to join":
+            return "This Pigeon isn't allowed to change its Wi-Fi. It needs a fresh Pigeon SD card."
+        default: return "The Pigeon couldn't connect to \(name). Try again."
+        }
+    }
+
+    enum JoinResult: Equatable {
+        case joined(host: String, port: Int)
+        case failed(String)
+        case lost
+    }
+
+    func joinWifi() async {
+        guard let name = chosenSSID else { errorText = "Choose a network."; return }
+        let pw = needsPassword ? wifiPassword : ""
+        if let problem = Self.wifiProblem(ssid: name, password: pw, secured: !otherNetwork && needsPassword) {
+            errorText = problem
+            return
+        }
+        guard let client, let hs = hotspot else { return }
+        busy = true
+        do {
+            _ = try await client.joinWifi(ssid: name, password: pw)
+            errorText = nil
+        } catch {
+            busy = false
+            errorText = error.localizedDescription
+            return
+        }
+        busy = false
+        phase = .connecting("\(deviceName) is joining \(name)…")
+        switch await waitForJoin(hotspot: hs) {
+        case .joined(let host, let port):
+            if let id = deviceID { store?.updateAddress(id: id, host: host, port: port) }
+            hotspot = nil
+            joinedSSID = name
+            wifiPassword = ""
+            if recovery { phase = .finished } else { await beginWizard() }
+        case .failed(let reason):
+            wifiPassword = ""
+            errorText = Self.joinErrorText(reason, ssid: name)
+            phase = .wifi
+        case .lost:
+            leaveHotspot()
+            phase = .failed("Pigeon Remote couldn't find \(deviceName) on \(name) or on its own Wi-Fi. Make sure this "
+                            + "iPhone is on \(name) and open Pigeon Remote again. If the Pigeon still shows a code, "
+                            + "scan it again.")
+        }
+    }
+
+    /// After `PUT /wifi`: the Pigeon drops its hotspot and joins. Go back to the home network and look
+    /// for it there; if it isn't there, it most likely failed and brought its hotspot back, so rejoin
+    /// that and ask why.
+    private func waitForJoin(hotspot hs: SetupLink.Hotspot) async -> JoinResult {
+        guard let store, let id = deviceID, let browser else { return .lost }
+        let pin = store.devices.first { $0.id == id }?.pin
+        try? await Task.sleep(for: .seconds(3))  // the Pigeon leaves its hotspot 1.5 s after answering
+        joiner.leave(ssid: hs.ssid)
+        hotspotAddr = nil
+        browser.start()
+        let deadline = Date().addingTimeInterval(Self.homeSearchSeconds)
+        while Date() < deadline {
+            if Task.isCancelled { return .lost }
+            if let found = browser.devices.first(where: { $0.id == id }),
+               let a = await DeviceBrowser.resolve(found.endpoint) {
+                let c = PigeonClient(host: a.host, port: a.port, token: store.token(for: id), pin: pin)
+                if let w = try? await c.wifi(), w.state == "joined" { return .joined(host: a.host, port: a.port) }
+            }
+            try? await Task.sleep(for: .seconds(2))
+        }
+        phase = .connecting("Checking with \(deviceName)…")
+        guard let home = hotspotHome, (try? await joiner.join(ssid: hs.ssid, passphrase: hs.passphrase)) != nil else {
+            return .lost
+        }
+        let deadline2 = Date().addingTimeInterval(40)
+        while Date() < deadline2 {
+            if Task.isCancelled { return .lost }
+            let c = PigeonClient(host: home.host, port: home.port, token: store.token(for: id), pin: pin)
+            if let w = try? await c.wifi(), let r = Self.hotspotOutcome(w) {
+                hotspotAddr = home
+                wifi = w
+                return r
+            }
+            try? await Task.sleep(for: .seconds(2))
+        }
+        return .lost
+    }
+
+    /// What the Pigeon's hotspot says after a join, or `nil` to keep waiting.
+    static func hotspotOutcome(_ w: WifiStatus) -> JoinResult? {
+        switch w.state {
+        case "failed": return .failed(w.error)
+        case "up": return .failed("")  // back up without a reason (it was restarted)
+        default: return nil  // joining, starting: not settled yet
+        }
     }
 
     // MARK: Wizard
@@ -209,12 +482,14 @@ final class SetupFlowModel: ObservableObject {
         await go(to: Self.steps[i - 1])
     }
 
-    /// Leaving with "Later": close any search the wizard started.
+    /// Leaving with "Later": close any search the wizard started, and leave the Pigeon's hotspot.
     func close() async {
+        flow?.cancel()
         if let p = pairing {
             pairing = nil
             await p.leave()
         }
+        leaveHotspot()
     }
 
     private func finish() async {
@@ -340,6 +615,9 @@ struct SetupFlowView: View {
             Heading(title: "Couldn't set up", text: message)
             PrimaryButton(title: "Close") { dismiss() }
 
+        case .wifi:
+            wifiStep
+
         case .location:
             Heading(title: "Where is it?", text: "Enter ZIP code for timezone. Pigeon also uses it for the weather.")
             TextField("ZIP code", text: $model.zip)
@@ -371,7 +649,11 @@ struct SetupFlowView: View {
         case .finished:
             VStack(alignment: .leading, spacing: 14) {
                 Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundStyle(Theme.ok)
-                Heading(title: "\(model.deviceName) is set up", text: finishedText)
+                if model.recovery, let ssid = model.joinedSSID {
+                    Heading(title: "\(model.deviceName) is back online", text: "It's on \(ssid) now.")
+                } else {
+                    Heading(title: "\(model.deviceName) is set up", text: finishedText)
+                }
             }
             .padding(.top, 24)
             PrimaryButton(title: "Done") {
@@ -387,14 +669,84 @@ struct SetupFlowView: View {
         return "You can add \(names.joined(separator: " and ")) anytime from this Pigeon's settings in the app."
     }
 
+    @ViewBuilder private var wifiStep: some View {
+        Heading(title: model.recovery ? "Reconnect to Wi-Fi" : "Connect to Wi-Fi",
+                text: model.recovery
+                    ? "\(model.deviceName) lost its Wi-Fi. Choose the network it should use now."
+                    : "Choose the Wi-Fi network \(model.deviceName) should use.")
+        VStack(spacing: 0) {
+            ForEach(model.wifi?.networks ?? [], id: \.ssid) { n in
+                Button { model.choose(n.ssid) } label: {
+                    networkRow(n.ssid, selected: !model.otherNetwork && model.wifiChoice == n.ssid) {
+                        if n.secured { Image(systemName: "lock.fill").font(.system(size: 13)) }
+                        Image(systemName: "wifi", variableValue: Double(n.bars) / 3)
+                    }
+                }
+                Divider().overlay(Theme.tileRaised)
+            }
+            Button { model.chooseOther() } label: {
+                networkRow("Other network…", selected: model.otherNetwork) { EmptyView() }
+            }
+        }
+        .tile()
+        if model.otherNetwork {
+            TextField("Network name", text: $model.otherName)
+                .font(Theme.ui(17))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .tile()
+        }
+        if model.needsPassword {
+            SecureField("Password", text: $model.wifiPassword)
+                .font(Theme.ui(17))
+                .textContentType(.password)
+                .tile()
+        }
+        PrimaryButton(title: "Join", busy: model.busy, disabled: !model.canJoin) {
+            Task { await model.joinWifi() }
+        }
+        Text("This iPhone leaves the Pigeon's Wi-Fi while the Pigeon joins, then finds it on your network.")
+            .font(Theme.ui(13)).foregroundStyle(Theme.secondaryText)
+    }
+
+    private func networkRow<Trailing: View>(_ title: String, selected: Bool,
+                                            @ViewBuilder trailing: () -> Trailing) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(selected ? Theme.accent : Theme.secondaryText)
+            Text(title).font(Theme.ui(17)).foregroundStyle(.white).lineLimit(1)
+            Spacer(minLength: 8)
+            trailing().foregroundStyle(Theme.secondaryText)
+        }
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+    }
+
     @ViewBuilder private func pairingStep(title: String, text: String) -> some View {
         Heading(title: title, text: text)
         if let pairing = model.pairing {
             DevicePairingPanel(model: pairing) {
-                PrimaryButton(title: "Continue", busy: model.busy) { Task { await model.next() } }
+                // Continue only once something is paired (or the Pigeon's own screen is doing the
+                // picking, so the app can't tell); until then the button skips, so it says so.
+                if pairing.paired || pairing.onDeviceOnly {
+                    PrimaryButton(title: "Continue", busy: model.busy) { Task { await model.next() } }
+                } else {
+                    SecondaryButton(title: "Skip") { Task { await model.skip() } }
+                }
             }
+            SkipBeforeSearch(pairing: pairing) { Task { await model.skip() } }
+        } else {
+            SecondaryButton(title: "Skip for now") { Task { await model.skip() } }
         }
-        SecondaryButton(title: "Skip for now") { Task { await model.skip() } }
+    }
+}
+
+/// "Skip for now" under a pairing step until a search starts; after that the panel's own Skip takes over.
+private struct SkipBeforeSearch: View {
+    @ObservedObject var pairing: DevicePairingModel
+    let action: () -> Void
+    var body: some View {
+        if !pairing.started { SecondaryButton(title: "Skip for now", action: action) }
     }
 }
 
@@ -602,8 +954,24 @@ struct DevicePairingPanel<Done: View>: View {
 
         case "pin":
             let step = s?.pinStep ?? 1, steps = s?.pinSteps ?? 1
-            Text(steps > 1 ? "CODE \(step) OF \(steps)" : "CODE")
-                .font(Theme.uiBold(13)).foregroundStyle(Theme.accent)
+            if steps > 1 {
+                // Apple TV asks for two codes in a row; make it obvious which one this is.
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("CODE \(step) OF \(steps)")
+                        .font(Theme.uiBold(30)).foregroundStyle(Theme.accent)
+                    HStack(spacing: 6) {
+                        ForEach(1...steps, id: \.self) { i in
+                            Capsule().fill(i <= step ? Theme.accent : Theme.inactive).frame(height: 6)
+                        }
+                    }
+                    Text(step == 1 ? "Your TV will show \(steps) codes, one after the other."
+                                   : "Your TV is showing a new code. Enter this one too.")
+                        .font(Theme.ui(14)).foregroundStyle(Theme.secondaryText)
+                }
+                .padding(.bottom, 4)
+            } else {
+                Text("CODE").font(Theme.uiBold(13)).foregroundStyle(Theme.accent)
+            }
             Text("Enter the 4-digit code showing on your TV\(s?.deviceName.map { " (\($0))" } ?? "").")
                 .font(Theme.ui(15)).foregroundStyle(.white)
             TextField("0000", text: $model.pin)

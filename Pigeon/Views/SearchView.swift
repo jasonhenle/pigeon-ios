@@ -1,119 +1,5 @@
 import SwiftUI
 
-@MainActor
-final class SearchModel: ObservableObject {
-    @Published private(set) var current = ManualSearchState(active: false, entry: nil)
-    @Published private(set) var nowPlaying: NowPlaying?
-    @Published var errorText: String?
-
-    private var client: PigeonClient?
-    private var events: Task<Void, Never>?
-
-    func attach(_ client: PigeonClient?) {
-        self.client = client
-        current = ManualSearchState(active: false, entry: nil)
-        nowPlaying = nil
-        errorText = nil
-        events?.cancel()
-        guard let client else { return }
-        Task { await refreshCurrent() }
-        Task { if let st = try? await client.status() { self.nowPlaying = st.nowPlaying } }
-        events = Task { [weak self] in
-            while !Task.isCancelled {
-                do {
-                    for try await ev in client.events() {
-                        guard let self else { return }
-                        switch ev {
-                        case .snapshot(let s): self.current = s.manualSearch; self.nowPlaying = s.nowPlaying
-                        case .manualSearch(let m): self.current = m
-                        case .nowPlaying(let np): self.nowPlaying = np
-                        default: break
-                        }
-                    }
-                } catch { /* reconnect below */ }
-                // The stream dropped: say whether the Pigeon is still in reach (the page shows it).
-                await client.ping()
-                try? await Task.sleep(for: .seconds(3))
-            }
-        }
-    }
-
-    func detach() { events?.cancel() }
-
-    func refreshCurrent() async {
-        guard let client else { return }
-        do { current = try await client.currentSearch() }
-        catch { errorText = error.localizedDescription }
-    }
-
-    func clear() async {
-        guard let client else { return }
-        do { try await client.clearCurrentSearch(); current = .init(active: false, entry: nil) }
-        catch { errorText = error.localizedDescription }
-    }
-}
-
-/// "Playing now" for one device on its detail page.
-struct PlayingNowSection: View {
-    @EnvironmentObject private var store: DeviceStore
-    @StateObject private var model = SearchModel()
-    let device: KnownDevice
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if let text = model.errorText, Connectivity.shared.isReachable(device.id) {
-                Text(text).font(Theme.ui(14)).foregroundStyle(Theme.bad)
-            }
-            LCDLabel(text: "Playing now", size: 18, color: Theme.accent)
-            // Out of reach, what was playing is no longer known: show neither it nor a pinned title.
-            let reachable = Connectivity.shared.isReachable(device.id)
-            let detected = reachable ? model.nowPlaying.flatMap { $0.source == "detected" ? $0 : nil } : nil
-            let manual = reachable && model.current.active ? model.current.entry : nil
-            if let np = detected {
-                NavigationLink {
-                    NowPlayingFixView(client: store.client(for: device), deviceName: device.name)
-                } label: { DetectedCard(nowPlaying: np, client: store.client(for: device)) }
-                    .buttonStyle(.plain)
-            }
-            if let e = manual {
-                // The pinned title's picture, when the Pigeon is showing it.
-                if let np = model.nowPlaying, np.source == "manual", !np.artwork.isEmpty {
-                    NowPlayingArtView(nowPlaying: np, client: store.client(for: device))
-                }
-                PinnedTitleRow(entry: e) { Task { await model.clear() } }
-            }
-            if !reachable {
-                Text("You'll see what's playing when this device is back on \(device.name)'s Wi-Fi.")
-                    .font(Theme.ui(15)).foregroundStyle(Theme.secondaryText)
-            } else if detected == nil && manual == nil {
-                Text("Nothing playing").font(Theme.ui(15)).foregroundStyle(Theme.secondaryText)
-            }
-            if detected == nil && reachable {
-                NavigationLink {
-                    NowPlayingFixView(client: store.client(for: device), deviceName: device.name, manual: true)
-                } label: {
-                    HStack {
-                        Image(systemName: "magnifyingglass").foregroundStyle(Theme.accent)
-                        Text(manual == nil ? "Search for a title to show" : "Search for a different title")
-                            .font(Theme.uiBold(16)).foregroundStyle(.white)
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(Theme.inactive)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .tile()
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .onAppear { reattach() }
-        .onChange(of: device.host) { _, _ in reattach() }
-        .onChange(of: Connectivity.shared.isReachable(device.id)) { _, now in if now { reattach() } }
-        .onDisappear { model.detach() }
-    }
-
-    private func reattach() { model.attach(store.client(for: device)) }
-}
-
 struct SuggestionRow: View {
     let suggestion: Suggestion
     /// Reserve the logo tile (search results, whose logos load a moment after the list).
@@ -169,34 +55,6 @@ struct PinnedTitleRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .tile(selected: true)
-    }
-}
-
-/// What Pigeon is showing, as it shows it (the logo over the backdrop, or the song over its
-/// album art), and the way in to fixing a wrong match.
-struct DetectedCard: View {
-    let nowPlaying: NowPlaying
-    var client: PigeonClient?
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            NowPlayingArtView(nowPlaying: nowPlaying, client: client)
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    // A track's name is already written on its album art.
-                    if !nowPlaying.isMusic {
-                        Text(nowPlaying.title ?? "Unknown title").font(Theme.uiBold(18)).foregroundStyle(.white)
-                            .multilineTextAlignment(.leading)
-                    }
-                    Text("Wrong title? Tap to see what Pigeon heard and fix it.")
-                        .font(Theme.ui(14)).foregroundStyle(Theme.secondaryText)
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(Theme.inactive)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .tile()
     }
 }
 
@@ -322,14 +180,20 @@ final class NowPlayingFixModel: ObservableObject {
     }
 }
 
-struct NowPlayingFixView: View {
+struct NowPlayingFixView<Header: View>: View {
     @StateObject private var model: NowPlayingFixModel
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject var live: PigeonLiveModel
     let deviceName: String
+    /// Above everything else on the page (the preview and its switches).
+    private let header: Header
 
-    init(client: PigeonClient, deviceName: String, manual: Bool = false) {
+    init(client: PigeonClient, deviceName: String, manual: Bool = false, live: PigeonLiveModel,
+         @ViewBuilder header: () -> Header) {
+        self.live = live
         _model = StateObject(wrappedValue: NowPlayingFixModel(client: client, manual: manual))
         self.deviceName = deviceName
+        self.header = header()
     }
 
     var body: some View {
@@ -337,6 +201,10 @@ struct NowPlayingFixView: View {
             Theme.canvas.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    header
+                    if live.pinned.active, let entry = live.pinned.entry {
+                        PinnedTitleRow(entry: entry) { Task { await live.clearPinned() } }
+                    }
                     if model.manual {
                         pickCard(nil)
                     } else if let d = model.detail {
@@ -346,13 +214,13 @@ struct NowPlayingFixView: View {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
                     }
                     if let n = model.notice { Text(n).font(Theme.ui(14)).foregroundStyle(Theme.ok) }
-                    if let e = model.errorText { Text(e).font(Theme.ui(14)).foregroundStyle(Theme.bad) }
+                    if let e = model.errorText ?? live.errorText { Text(e).font(Theme.ui(14)).foregroundStyle(Theme.bad) }
                 }
                 .padding(Theme.gutter)
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .navigationTitle(model.manual ? "Show a title" : "Playing now")
+        .navigationTitle(model.manual ? "Pick a Title" : "Now Playing")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         .task { await model.load() }
@@ -361,7 +229,7 @@ struct NowPlayingFixView: View {
     // The metadata that fed the search.
     private func heardCard(_ d: NowPlayingDetail) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            LCDLabel(text: "What Pigeon Heard", size: 18, color: Theme.accent)
+            LCDLabel(text: "Now Playing", size: 18, color: Theme.accent)
             if let app = d.app {
                 row("App", app)
             }

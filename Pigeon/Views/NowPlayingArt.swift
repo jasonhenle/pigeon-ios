@@ -56,6 +56,9 @@ struct NowPlayingArtView: View {
     var client: PigeonClient?
     /// Small (a list row) or large (the device page).
     var compact = false
+    var aspect: CGFloat = 16.0 / 9.0
+    /// False when the Pigeon has its backdrop turned off (or is in dark mode): black behind a title.
+    var backdrop = true
 
     var body: some View {
         GeometryReader { geo in
@@ -65,14 +68,16 @@ struct NowPlayingArtView: View {
                 if isMusic { trackText(geo.size) } else { titleLogo(geo.size) }
             }
         }
-        .aspectRatio(16.0 / 9.0, contentMode: .fit)
+        .aspectRatio(aspect, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: compact ? 10 : Theme.corner, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(subtitle.isEmpty ? title : "\(title), \(subtitle)")
     }
 
     @ViewBuilder private var background: some View {
-        if isMusic, let path = artwork.artworkPath, let client {
+        if !backdrop && !isMusic {
+            Color.black
+        } else if isMusic, let path = artwork.artworkPath, let client {
             DeviceImage(client: client, path: path)
         } else if let url = (artwork.backdropUrl ?? (isMusic ? nil : artwork.posterUrl)).flatMap(URL.init(string:)) {
             AsyncImage(url: url) { phase in
@@ -134,9 +139,10 @@ struct NowPlayingArtView: View {
 }
 
 extension NowPlayingArtView {
-    init(nowPlaying np: NowPlaying, client: PigeonClient?, compact: Bool = false) {
+    init(nowPlaying np: NowPlaying, client: PigeonClient?, compact: Bool = false,
+         aspect: CGFloat = 16.0 / 9.0, backdrop: Bool = true) {
         self.init(title: np.title ?? "", subtitle: np.isMusic ? np.musicSubtitle : "", artwork: np.artwork,
-                  isMusic: np.isMusic, client: client, compact: compact)
+                  isMusic: np.isMusic, client: client, compact: compact, aspect: aspect, backdrop: backdrop)
     }
 }
 

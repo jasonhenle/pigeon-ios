@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The device's full-screen visualizers: pick the one it shows (as the encoder does),
-/// and VIZ LOCK (the visualizer whatever is playing, even with track info).
+/// The device's full-screen visualizers: pick the one it shows (as the encoder does).
 @MainActor
 final class VisualizerModel: ObservableObject {
     @Published private(set) var data: VisualizerState?
@@ -16,7 +15,6 @@ final class VisualizerModel: ObservableObject {
     }
 
     func select(_ preset: VisualizerPreset) async { await send(VisualizerPatch(active: preset.index, vizLock: nil)) }
-    func setVizLock(_ on: Bool) async { await send(VisualizerPatch(active: nil, vizLock: on)) }
 
     private func send(_ patch: VisualizerPatch) async {
         busy = true
@@ -29,7 +27,12 @@ final class VisualizerModel: ObservableObject {
 struct VisualizerView: View {
     @StateObject private var model: VisualizerModel
 
-    init(client: PigeonClient) { _model = StateObject(wrappedValue: VisualizerModel(client: client)) }
+    @ObservedObject var live: PigeonLiveModel
+
+    init(client: PigeonClient, live: PigeonLiveModel) {
+        _model = StateObject(wrappedValue: VisualizerModel(client: client))
+        self.live = live
+    }
 
     var body: some View {
         ZStack {
@@ -37,7 +40,10 @@ struct VisualizerView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if let d = model.data {
-                        lock(d)
+                        LockTile(kind: .visualizer,
+                                 note: "Shows only the visualizer, and the clock until audio comes in. "
+                                     + "Turn it off to bring back the screens you had on.",
+                                 live: live)
                         LCDLabel(text: "Showing", size: 18, color: Theme.accent)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
                             ForEach(d.presets) { card($0, active: $0.index == d.active) }
@@ -45,7 +51,7 @@ struct VisualizerView: View {
                     } else if model.errorText == nil {
                         ProgressView().frame(maxWidth: .infinity)
                     }
-                    if let e = model.errorText { Text(e).font(Theme.ui(13)).foregroundStyle(Theme.bad) }
+                    if let e = model.errorText ?? live.errorText { Text(e).font(Theme.ui(13)).foregroundStyle(Theme.bad) }
                 }
                 .padding(Theme.gutter)
             }
@@ -55,23 +61,6 @@ struct VisualizerView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if model.busy { ToolbarItem(placement: .topBarTrailing) { ProgressView() } } }
         .task { await model.load() }
-    }
-
-    private func lock(_ d: VisualizerState) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            LCDLabel(text: "Viz Lock", size: 18, color: Theme.accent)
-            Picker("Viz Lock", selection: Binding(get: { d.vizLock }, set: { v in Task { await model.setVizLock(v) } })) {
-                Text("Auto").tag(false)
-                Text("Viz Lock").tag(true)
-            }
-            .pickerStyle(.segmented)
-            Text(d.vizLock
-                 ? "The visualizer shows whatever is playing, even with track info."
-                 : "The visualizer comes up for audio without track info, or on a long press.")
-                .font(Theme.ui(12)).foregroundStyle(Theme.secondaryText)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .tile()
     }
 
     /// A visualizer: its preview playing in the theme color, its name, and whether it is the one showing.

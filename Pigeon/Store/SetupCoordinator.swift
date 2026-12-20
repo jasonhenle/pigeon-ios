@@ -3,8 +3,15 @@ import Foundation
 /// What the Welcome screen's QR code carries:
 /// `pigeon://setup#v=1&id=pgn-7f3a91&name=Pigeon+Clock&code=482913&fp=<64 hex>` (form-encoded fragment).
 /// `code` is there only while the device accepts a claim, `fp` only when it serves HTTPS, and
-/// `host`/`port` (its LAN address) when it knows them.
+/// `host`/`port` (its LAN address) when it knows them. A Pigeon with no network adds its own setup
+/// hotspot: `ap` (name) and `appw` (password), with `host=10.42.0.1` (its address on that hotspot).
 struct SetupLink: Equatable {
+    /// The Pigeon's own Wi-Fi network, for a phone to join when the Pigeon has no other network.
+    struct Hotspot: Equatable {
+        var ssid: String
+        var passphrase: String
+    }
+
     var deviceID: String
     var name: String
     var code: String?
@@ -13,15 +20,18 @@ struct SetupLink: Equatable {
     /// Direct address to try before mDNS, which can be slow to resolve a device that just booted.
     var host: String?
     var port: Int?
+    /// Set when the Pigeon has no network: join this first (first-run setup, or "Wi-Fi lost").
+    var hotspot: Hotspot?
 
     init(deviceID: String, name: String, code: String? = nil, fingerprint: String? = nil,
-         host: String? = nil, port: Int? = nil) {
+         host: String? = nil, port: Int? = nil, hotspot: Hotspot? = nil) {
         self.deviceID = deviceID
         self.name = name
         self.code = code
         self.fingerprint = fingerprint
         self.host = host
         self.port = port
+        self.hotspot = hotspot
     }
 
     /// `nil` for anything that isn't a Pigeon setup link.
@@ -52,6 +62,13 @@ struct SetupLink: Equatable {
             !h.isEmpty && h.count <= 253 && h.allSatisfy({ $0.isLetter || $0.isNumber || ".:-".contains($0) }) ? h : nil
         }
         port = fields["port"].flatMap(Int.init).flatMap { (1...65535).contains($0) ? $0 : nil }
+        // WPA2: a name of 1-32 bytes and a passphrase of 8-63 characters, or no hotspot at all.
+        if let ap = fields["ap"], let pw = fields["appw"],
+           (1...32).contains(ap.utf8.count), (8...63).contains(pw.count) {
+            hotspot = Hotspot(ssid: ap, passphrase: pw)
+        } else {
+            hotspot = nil
+        }
     }
 }
 

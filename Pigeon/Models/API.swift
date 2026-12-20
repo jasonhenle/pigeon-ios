@@ -43,6 +43,31 @@ struct ClaimRequest: Codable {
     var controller: Controller
 }
 
+/// `GET /wifi`: the Pigeon's setup hotspot and the networks it heard (capability `wifi_setup`).
+struct WifiStatus: Codable, Equatable {
+    struct Network: Codable, Equatable, Hashable {
+        var ssid: String
+        var bars: Int
+        var secured: Bool
+    }
+
+    /// `off`, `starting`, `up`, `joining`, `joined`, `failed`, `unavailable`.
+    var state: String
+    /// `setup` (first run) or `recovery` (it was set up and lost its network); absent before 0.13.25.
+    var mode: String?
+    var hotspot: Bool
+    /// The network last asked for.
+    var ssid: String
+    /// Why the last join failed (only when `state` is `failed`).
+    var error: String
+    var networks: [Network]
+}
+
+struct WifiJoinRequest: Codable {
+    var ssid: String
+    var password: String
+}
+
 struct ClaimResponse: Codable {
     struct Device: Codable { var id: String; var name: String }
     var token: String
@@ -94,8 +119,21 @@ struct NowPlaying: Codable, Equatable {
     var logoWhite: Bool?
     /// Album art, as a path on the device (`/history/{id}/artwork`); needs the device's token.
     var artworkUrl: String?
+    /// The status bar's numbers (firmware from 0.13.36): seconds played, the running time when it
+    /// is known, and `live` for a stream with no end.
+    var positionS: Int?
+    var durationS: Int?
+    var live: Bool?
 
     var isMusic: Bool { kind == "music" }
+    /// The same title without its moving numbers, so a new position doesn't redraw the artwork.
+    var withoutClock: NowPlaying {
+        var np = self
+        np.positionS = nil
+        np.durationS = nil
+        np.live = nil
+        return np
+    }
     var artwork: Artwork {
         Artwork(backdropUrl: backdropUrl, logoUrl: logoUrl, posterUrl: posterUrl,
                 logoWhite: logoWhite ?? false, artworkPath: artworkUrl)
@@ -103,6 +141,49 @@ struct NowPlaying: Codable, Equatable {
     /// "Taylor Swift — Lover" for a track.
     var musicSubtitle: String {
         [artist, album].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " — ")
+    }
+}
+
+/// Where playback was when the Pigeon last said, counted on from then (the Pigeon's status bar).
+struct PlaybackClock: Equatable {
+    var position: Int
+    var duration: Int?
+    var live: Bool
+    var paused: Bool
+    var at: Date
+
+    init?(_ np: NowPlaying?, state: String?, at: Date = .now) {
+        guard let np, np.positionS != nil || np.live == true else { return nil }
+        position = max(0, np.positionS ?? 0)
+        duration = np.durationS.flatMap { $0 > 0 ? $0 : nil }
+        live = np.live == true
+        paused = state == "paused"
+        self.at = at
+    }
+
+    func played(at date: Date) -> Int {
+        let p = position + (paused || live ? 0 : max(0, Int(date.timeIntervalSince(at))))
+        return duration.map { min(p, $0) } ?? p
+    }
+
+    func remaining(at date: Date) -> Int? { duration.map { max(0, $0 - played(at: date)) } }
+
+    func progress(at date: Date) -> Double {
+        guard let duration, duration > 0 else { return live ? 1 : 0 }
+        return min(1, max(0, Double(played(at: date)) / Double(duration)))
+    }
+
+    /// Close enough to `other` that swapping it in would only make the numbers jump.
+    func agrees(with other: PlaybackClock, at date: Date = .now) -> Bool {
+        duration == other.duration && live == other.live && paused == other.paused
+            && abs(played(at: date) - other.played(at: date)) <= 2
+    }
+
+    /// `1:02:00`, `41:10`: as the Pigeon prints it, no leading zero fields.
+    static func timecode(_ seconds: Int) -> String {
+        let s = max(0, seconds)
+        let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
     }
 }
 
@@ -424,6 +505,57 @@ struct PairingStatus: Codable, Equatable {
 struct PairingSelectRequest: Codable { var index: Int }
 struct PairingPinRequest: Codable { var pin: String }
 
+
+// MARK: Screens
+
+/// What a Pigeon's display can show, named as the device names it.
+enum PigeonScreenKind: String, Codable, CaseIterable {
+    case clock
+    case nowPlaying = "now_playing"
+    case visualizer
+    case sports
+
+    var title: String {
+        switch self {
+        case .clock: return "Clock"
+        case .nowPlaying: return "Now Playing"
+        case .visualizer: return "Visualizer"
+        case .sports: return "Sports"
+        }
+    }
+}
+
+/// `GET /screens`: which screens may come up, the lock, and which one is up (capability `screens`).
+struct ScreensState: Codable, Equatable {
+    /// The owner's choices. A lock hides them without changing them.
+    var nowPlaying: Bool
+    var visualizer: Bool
+    var sports: Bool
+    /// `clock`, `visualizer` or nil.
+    var lock: String?
+    /// A `PigeonScreenKind`, as text so a newer device's screen doesn't fail the decode.
+    var showing: String
+    /// The clock is sharing the screen with a title's poster.
+    var poster: Bool
+}
+
+struct ScreensPatch: Encodable, Equatable {
+    var nowPlaying: Bool?
+    var visualizer: Bool?
+    var sports: Bool?
+    /// nil leaves the lock alone; `.some(nil)` lets go of it (sent as `null`).
+    var lock: String??
+
+    private enum CodingKeys: String, CodingKey { case nowPlaying, visualizer, sports, lock }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(nowPlaying, forKey: .nowPlaying)
+        try c.encodeIfPresent(visualizer, forKey: .visualizer)
+        try c.encodeIfPresent(sports, forKey: .sports)
+        if let lock { try c.encode(lock, forKey: .lock) }
+    }
+}
 
 // MARK: Sports (Settings > Pigeon > SPORTS)
 

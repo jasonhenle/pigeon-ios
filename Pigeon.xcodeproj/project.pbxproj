@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		085075C1A7203E1A848FAB94 /* viz_bars.png in Resources */ = {isa = PBXBuildFile; fileRef = C0C2071EF7144C69A2CC9B31 /* viz_bars.png */; };
+		0D5959955238BE988111BF24 /* HotspotJoiner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879FEA07AC8F52D43232C8F1 /* HotspotJoiner.swift */; };
 		121DB773A35E34FBBEF8FC78 /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5013FC18FF49E1805AE52DBA /* SearchView.swift */; };
 		13C821A843087376557424BC /* VisualizerPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77E2740B58302EDC20F72920 /* VisualizerPreview.swift */; };
 		1E52DAC3F1B06522E60B4BD7 /* ReportLinkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADE1D28E134758E40E3D4130 /* ReportLinkView.swift */; };
@@ -16,8 +17,10 @@
 		31E66E040635671A8175C92B /* API.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3884DEDC3F80F5BE1B7B5B4 /* API.swift */; };
 		346F6336557016AA79A6FE34 /* OfflineAndFeedbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05992A0A6427DB59F17194A5 /* OfflineAndFeedbackTests.swift */; };
 		348DD35B94B7FFCE61A51B0D /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = A7C01AA68AE4B49AB9463DE1 /* AppIcon.icon */; };
+		373761CE2D8E68D742306104 /* PigeonScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CA418F47EE7E1F701FA0397 /* PigeonScreen.swift */; };
 		392065FEC31AED571E3477D3 /* DeviceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E78CAFD971EFA4D21AD41FC /* DeviceStore.swift */; };
 		3D570AC8514A419B79EF5169 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7A77ACCD83710B7EF97D506A /* Assets.xcassets */; };
+		5264AB4EA3B08067FBBBAB14 /* WifiSetupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0B9C878075AF1EB390DD24C /* WifiSetupTests.swift */; };
 		5BF96AD4AF54CA4295A7FD48 /* viz_dots.png in Resources */ = {isa = PBXBuildFile; fileRef = FAADB577C64EEA85B39818FF /* viz_dots.png */; };
 		613C5702146C036A5F3C80A9 /* Connectivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DDC90144F004F1E34428882 /* Connectivity.swift */; };
 		64EB8E2E0D8C956ACC7DCCDB /* SharpSansMedium.otf in Resources */ = {isa = PBXBuildFile; fileRef = 27E071529EB338C9A3462FF9 /* SharpSansMedium.otf */; };
@@ -36,7 +39,9 @@
 		A1303CFD64AF17CF0F6000B9 /* DeviceBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B9CFC40C338AD19039EAFF /* DeviceBrowser.swift */; };
 		A60F89BD3B46BEA7A4C225BE /* ReportLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26F7EDBF9F0E57EEF49A0A73 /* ReportLinkTests.swift */; };
 		A884DEFFC0BD3F4E90925229 /* viz_faux_31.png in Resources */ = {isa = PBXBuildFile; fileRef = C808434DA7231B7171C63696 /* viz_faux_31.png */; };
+		AF5399D2D85DF969548FAF17 /* ScreensTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1192DF785B52161E06A3BE /* ScreensTests.swift */; };
 		B4338EC714F34F7680AED4E2 /* HistoryAndThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42D357C93B72DD143598DA8B /* HistoryAndThemeTests.swift */; };
+		B70ECBB9789D30E3898B9C3E /* PigeonLiveModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E713BACA851BF2B2DE50F75 /* PigeonLiveModel.swift */; };
 		BA418D08B1E52DB68D427A69 /* SetupCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2B8C5EB22D046A0BB075792 /* SetupCoordinator.swift */; };
 		BACE4B6A690A450AA2921D9F /* TmdbProvisioner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3609F0EF49B4B9FA95BDF323 /* TmdbProvisioner.swift */; };
 		BEC1783752922461FE24BE8A /* SportsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97C8B7D63F9A818EDBB0E7E8 /* SportsView.swift */; };
@@ -47,7 +52,9 @@
 		D45C89CC4C6B55C1F424BB92 /* VisualizerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 417BC2EAA7CAADD62359ABFB /* VisualizerView.swift */; };
 		DBB05F56D8050FFF4ED59A7E /* viz_arc_vu.png in Resources */ = {isa = PBXBuildFile; fileRef = 9EA8A9025257D64FA3BE5CD6 /* viz_arc_vu.png */; };
 		E70DB177052A319EB162F2BE /* SharpSansSemibold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 4A64913793A2F88E121414D0 /* SharpSansSemibold.otf */; };
+		E7C44B821D29E10AFA2F9D80 /* SystemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C018038EFBAE2AD62B4D1BE6 /* SystemView.swift */; };
 		F2AF857067D708FD76EA1C2B /* PrivacyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEB32D3CB1B0FEE982C19C00 /* PrivacyView.swift */; };
+		F34672953711B4AFB8241A46 /* PigeonClockSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC17082E6DB58FE2B179F423 /* PigeonClockSettingsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -65,8 +72,11 @@
 		05992A0A6427DB59F17194A5 /* OfflineAndFeedbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineAndFeedbackTests.swift; sourceTree = "<group>"; };
 		0898D1D679DDBE11FB48D353 /* TmdbProvisionerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmdbProvisionerTests.swift; sourceTree = "<group>"; };
 		0B7BD7B6AAED571B31C4C145 /* ReportLinker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportLinker.swift; sourceTree = "<group>"; };
+		0CA418F47EE7E1F701FA0397 /* PigeonScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PigeonScreen.swift; sourceTree = "<group>"; };
+		0D1192DF785B52161E06A3BE /* ScreensTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreensTests.swift; sourceTree = "<group>"; };
 		120988CC68C601A7C2F78ED8 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		17D4CDF184E76B8AF8457FB3 /* PigeonClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PigeonClient.swift; sourceTree = "<group>"; };
+		1E713BACA851BF2B2DE50F75 /* PigeonLiveModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PigeonLiveModel.swift; sourceTree = "<group>"; };
 		1E78CAFD971EFA4D21AD41FC /* DeviceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceStore.swift; sourceTree = "<group>"; };
 		26F7EDBF9F0E57EEF49A0A73 /* ReportLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportLinkTests.swift; sourceTree = "<group>"; };
 		27E071529EB338C9A3462FF9 /* SharpSansMedium.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = SharpSansMedium.otf; sourceTree = "<group>"; };
@@ -86,6 +96,7 @@
 		6D4599757517B08DCCC7F2C3 /* Digital-7.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Digital-7.ttf"; sourceTree = "<group>"; };
 		77E2740B58302EDC20F72920 /* VisualizerPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisualizerPreview.swift; sourceTree = "<group>"; };
 		7A77ACCD83710B7EF97D506A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		879FEA07AC8F52D43232C8F1 /* HotspotJoiner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotspotJoiner.swift; sourceTree = "<group>"; };
 		8C65045E40B6726CB54509F0 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
 		97C8B7D63F9A818EDBB0E7E8 /* SportsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportsView.swift; sourceTree = "<group>"; };
 		9EA8A9025257D64FA3BE5CD6 /* viz_arc_vu.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = viz_arc_vu.png; sourceTree = "<group>"; };
@@ -94,16 +105,20 @@
 		A7B9CFC40C338AD19039EAFF /* DeviceBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceBrowser.swift; sourceTree = "<group>"; };
 		A7C01AA68AE4B49AB9463DE1 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		ADE1D28E134758E40E3D4130 /* ReportLinkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportLinkView.swift; sourceTree = "<group>"; };
+		B0B9C878075AF1EB390DD24C /* WifiSetupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WifiSetupTests.swift; sourceTree = "<group>"; };
 		B2B8C5EB22D046A0BB075792 /* SetupCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupCoordinator.swift; sourceTree = "<group>"; };
 		B3884DEDC3F80F5BE1B7B5B4 /* API.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = API.swift; sourceTree = "<group>"; };
 		B6C3EDE037F6DF21B83900EC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BEB32D3CB1B0FEE982C19C00 /* PrivacyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyView.swift; sourceTree = "<group>"; };
+		C018038EFBAE2AD62B4D1BE6 /* SystemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemView.swift; sourceTree = "<group>"; };
 		C0C2071EF7144C69A2CC9B31 /* viz_bars.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = viz_bars.png; sourceTree = "<group>"; };
 		C78FD59304E38D42E1E3BD22 /* PrivacyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyTests.swift; sourceTree = "<group>"; };
 		C808434DA7231B7171C63696 /* viz_faux_31.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = viz_faux_31.png; sourceTree = "<group>"; };
 		CE02FA4435C9A5E6EC3DB57E /* SetupFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupFlowView.swift; sourceTree = "<group>"; };
 		D951998A7CC26B9CC10D714A /* Pigeon.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Pigeon.xcconfig; sourceTree = "<group>"; };
+		DC17082E6DB58FE2B179F423 /* PigeonClockSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PigeonClockSettingsView.swift; sourceTree = "<group>"; };
 		DC9D0A8E84FD5A69BF77BAC8 /* viz_sweep_vu.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = viz_sweep_vu.png; sourceTree = "<group>"; };
+		E417CA9A3C27F3DC7510211B /* Pigeon.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Pigeon.entitlements; sourceTree = "<group>"; };
 		EE891CB6183A7CFAB937A97F /* NowPlayingArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingArt.swift; sourceTree = "<group>"; };
 		FAADB577C64EEA85B39818FF /* viz_dots.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = viz_dots.png; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -125,12 +140,15 @@
 				334DA9919C813F4187602246 /* FeedbackView.swift */,
 				369FA9FE65D8FA561194A382 /* HistoryView.swift */,
 				EE891CB6183A7CFAB937A97F /* NowPlayingArt.swift */,
+				DC17082E6DB58FE2B179F423 /* PigeonClockSettingsView.swift */,
+				0CA418F47EE7E1F701FA0397 /* PigeonScreen.swift */,
 				BEB32D3CB1B0FEE982C19C00 /* PrivacyView.swift */,
 				ADE1D28E134758E40E3D4130 /* ReportLinkView.swift */,
 				03C1744ECA1BF8B623A51E9A /* RootView.swift */,
 				5013FC18FF49E1805AE52DBA /* SearchView.swift */,
 				CE02FA4435C9A5E6EC3DB57E /* SetupFlowView.swift */,
 				97C8B7D63F9A818EDBB0E7E8 /* SportsView.swift */,
+				C018038EFBAE2AD62B4D1BE6 /* SystemView.swift */,
 				77E2740B58302EDC20F72920 /* VisualizerPreview.swift */,
 				417BC2EAA7CAADD62359ABFB /* VisualizerView.swift */,
 			);
@@ -174,8 +192,10 @@
 				05992A0A6427DB59F17194A5 /* OfflineAndFeedbackTests.swift */,
 				C78FD59304E38D42E1E3BD22 /* PrivacyTests.swift */,
 				26F7EDBF9F0E57EEF49A0A73 /* ReportLinkTests.swift */,
+				0D1192DF785B52161E06A3BE /* ScreensTests.swift */,
 				2F346992B1A07FBEDC735386 /* SetupTests.swift */,
 				0898D1D679DDBE11FB48D353 /* TmdbProvisionerTests.swift */,
+				B0B9C878075AF1EB390DD24C /* WifiSetupTests.swift */,
 			);
 			path = PigeonTests;
 			sourceTree = "<group>";
@@ -197,6 +217,7 @@
 			children = (
 				3DDC90144F004F1E34428882 /* Connectivity.swift */,
 				A7B9CFC40C338AD19039EAFF /* DeviceBrowser.swift */,
+				879FEA07AC8F52D43232C8F1 /* HotspotJoiner.swift */,
 				17D4CDF184E76B8AF8457FB3 /* PigeonClient.swift */,
 			);
 			path = Networking;
@@ -224,6 +245,7 @@
 				A7C01AA68AE4B49AB9463DE1 /* AppIcon.icon */,
 				7A77ACCD83710B7EF97D506A /* Assets.xcassets */,
 				B6C3EDE037F6DF21B83900EC /* Info.plist */,
+				E417CA9A3C27F3DC7510211B /* Pigeon.entitlements */,
 				3762431839A00E0481DC1636 /* PigeonApp.swift */,
 				024D3A272E0BF6BEA8E7CAEB /* Design */,
 				AD6426EA176846849CDB4D03 /* Models */,
@@ -249,6 +271,7 @@
 			children = (
 				1E78CAFD971EFA4D21AD41FC /* DeviceStore.swift */,
 				8C65045E40B6726CB54509F0 /* Keychain.swift */,
+				1E713BACA851BF2B2DE50F75 /* PigeonLiveModel.swift */,
 				0B7BD7B6AAED571B31C4C145 /* ReportLinker.swift */,
 				B2B8C5EB22D046A0BB075792 /* SetupCoordinator.swift */,
 				3609F0EF49B4B9FA95BDF323 /* TmdbProvisioner.swift */,
@@ -359,10 +382,14 @@
 				D31D243110E497C175787245 /* DevicesView.swift in Sources */,
 				D1A19699BDD38496E382E2F4 /* FeedbackView.swift in Sources */,
 				74963C39A92548C72AB0B04D /* HistoryView.swift in Sources */,
+				0D5959955238BE988111BF24 /* HotspotJoiner.swift in Sources */,
 				229BA0AFD578E9B12CAC7796 /* Keychain.swift in Sources */,
 				7A34D975FAAE52DF5F0D849C /* NowPlayingArt.swift in Sources */,
 				942E8ECE179F68ACFED56A69 /* PigeonApp.swift in Sources */,
 				9FFF9F2957F4B924A1991AA2 /* PigeonClient.swift in Sources */,
+				F34672953711B4AFB8241A46 /* PigeonClockSettingsView.swift in Sources */,
+				B70ECBB9789D30E3898B9C3E /* PigeonLiveModel.swift in Sources */,
+				373761CE2D8E68D742306104 /* PigeonScreen.swift in Sources */,
 				F2AF857067D708FD76EA1C2B /* PrivacyView.swift in Sources */,
 				1E52DAC3F1B06522E60B4BD7 /* ReportLinkView.swift in Sources */,
 				668682EC81991BFCEA8A192F /* ReportLinker.swift in Sources */,
@@ -371,6 +398,7 @@
 				BA418D08B1E52DB68D427A69 /* SetupCoordinator.swift in Sources */,
 				C8016C38A0382B261BCBE222 /* SetupFlowView.swift in Sources */,
 				BEC1783752922461FE24BE8A /* SportsView.swift in Sources */,
+				E7C44B821D29E10AFA2F9D80 /* SystemView.swift in Sources */,
 				9FDA03837E893E2D3474638A /* Theme.swift in Sources */,
 				BACE4B6A690A450AA2921D9F /* TmdbProvisioner.swift in Sources */,
 				13C821A843087376557424BC /* VisualizerPreview.swift in Sources */,
@@ -387,8 +415,10 @@
 				346F6336557016AA79A6FE34 /* OfflineAndFeedbackTests.swift in Sources */,
 				2BF05FFB7095F29D195A5815 /* PrivacyTests.swift in Sources */,
 				A60F89BD3B46BEA7A4C225BE /* ReportLinkTests.swift in Sources */,
+				AF5399D2D85DF969548FAF17 /* ScreensTests.swift in Sources */,
 				C040D357276C00AE846E9AB7 /* SetupTests.swift in Sources */,
 				9B2AE947C755DCF5F1499D9D /* TmdbProvisionerTests.swift in Sources */,
+				5264AB4EA3B08067FBBBAB14 /* WifiSetupTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -408,6 +438,7 @@
 			baseConfigurationReference = D951998A7CC26B9CC10D714A /* Pigeon.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Pigeon/Pigeon.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Pigeon/Info.plist;
@@ -473,7 +504,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 29;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -486,7 +517,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.1.23;
+				MARKETING_VERSION = 0.1.29;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -502,6 +533,7 @@
 			baseConfigurationReference = D951998A7CC26B9CC10D714A /* Pigeon.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Pigeon/Pigeon.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Pigeon/Info.plist;
@@ -550,7 +582,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 29;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -569,7 +601,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.1.23;
+				MARKETING_VERSION = 0.1.29;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

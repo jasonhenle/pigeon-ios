@@ -105,7 +105,7 @@ final class SetupTests: XCTestCase {
     }
 }
 
-private extension URLRequest {
+extension URLRequest {
     /// URLProtocol sees bodies as streams; read it back for assertions.
     func bodyStreamData() -> Data {
         if let httpBody { return httpBody }

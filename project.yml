@@ -11,13 +11,19 @@ settings:
     # separately). Info.plist reads these. Every iOS change bumps both together:
     # MARKETING_VERSION 0.1.N and CURRENT_PROJECT_VERSION N (a test checks they agree).
     # Then run tools/sync-pigeon-ios.sh.
-    MARKETING_VERSION: "0.1.23"
-    CURRENT_PROJECT_VERSION: "23"
+    MARKETING_VERSION: "0.1.29"
+    CURRENT_PROJECT_VERSION: "29"
 targets:
   Pigeon:
     type: application
     platform: iOS
     sources: [Pigeon]
+    # Joins a new Pigeon's setup hotspot (NEHotspotConfiguration). The App ID needs the Hotspot
+    # Configuration capability; Xcode's automatic signing turns it on.
+    entitlements:
+      path: Pigeon/Pigeon.entitlements
+      properties:
+        com.apple.developer.networking.HotspotConfiguration: true
     # TMDb key for new Pigeons, from the gitignored Config/Secrets.xcconfig (see Config/Pigeon.xcconfig).
     configFiles:
       Debug: Config/Pigeon.xcconfig

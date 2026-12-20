@@ -8,6 +8,8 @@ struct DevicesView: View {
     @EnvironmentObject private var setup: SetupCoordinator
     /// The Pigeon whose pages are open, if any: the app wears its color only there.
     @State private var path: [KnownDevice] = []
+    /// Swiped away, waiting for a yes.
+    @State private var removing: KnownDevice?
 
     private static var appVersion: String {
         let info = Bundle.main.infoDictionary
@@ -18,39 +20,40 @@ struct DevicesView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ZStack {
-                Theme.canvas.ignoresSafeArea()
-                ScrollView {
-                    VStack(spacing: 12) {
-                        if store.devices.isEmpty {
-                            VStack(spacing: 14) {
-                                LCDLabel(text: "Pigeon Remote", size: 34)
-                                Text("Scan the code on a new Pigeon's screen, or tap + to find one on this network.")
-                                    .font(Theme.ui(16)).foregroundStyle(Theme.secondaryText)
-                                    .multilineTextAlignment(.center)
-                                Button { showScanner = true } label: {
-                                    Label("Scan Code", systemImage: "qrcode.viewfinder")
-                                        .font(Theme.uiBold(17)).foregroundStyle(.black)
-                                        .frame(maxWidth: 320).padding(.vertical, 14)
-                                        .background(Theme.accent, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
-                                }
-                            }.padding(.top, 40)
+            List {
+                Group {
+                    if store.devices.isEmpty { welcome }
+                    ForEach(store.devices) { d in
+                        // A button, not a link: a List draws its own arrow on links, and the row has one.
+                        Button { store.selectedID = d.id; path = [d] } label: {
+                            DeviceRow(device: d, client: store.client(for: d), selected: d.id == store.selectedID)
+                                .contentShape(Rectangle())
                         }
-                        ForEach(store.devices) { d in
-                            NavigationLink(value: d) {
-                                DeviceRow(device: d, client: store.client(for: d), selected: d.id == store.selectedID)
-                            }
-                            .buttonStyle(.plain)
-                            .simultaneousGesture(TapGesture().onEnded { store.selectedID = d.id })
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(.isButton)
+                        // Removing unpairs, so it asks first: no full swipe.
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button { removing = d } label: { Label("Delete", systemImage: "trash") }.tint(Theme.bad)
                         }
-                        ReportLinkTile()
-                        Text("App version \(Self.appVersion)")
-                            .font(Theme.ui(13)).foregroundStyle(Theme.secondaryText)
-                            .frame(maxWidth: .infinity).padding(.top, 8)
                     }
-                    .padding(Theme.gutter)
+                    ReportLinkTile()
+                    Text("App version \(Self.appVersion)")
+                        .font(Theme.ui(13)).foregroundStyle(Theme.secondaryText)
+                        .frame(maxWidth: .infinity).padding(.top, 8)
                 }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 6, leading: Theme.gutter, bottom: 6, trailing: Theme.gutter))
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Theme.canvas.ignoresSafeArea())
+            .alert("Remove \(removing?.name ?? "this Pigeon")?",
+                   isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                   presenting: removing) { d in
+                Button("Remove", role: .destructive) { Task { await store.unpair(d) } }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in Text(KnownDevice.removeNote) }
             .navigationTitle("Devices")
             .navigationDestination(for: KnownDevice.self) { DeviceDetailView(device: $0) }
             .toolbar {
@@ -72,6 +75,28 @@ struct DevicesView: View {
         .onChange(of: showAdd || showScanner) { _, open in setup.sheetOpen = open }
         .onAppear { ThemeStore.shared.follow(path.first?.id) }
         .onChange(of: path) { _, p in ThemeStore.shared.follow(p.first?.id) }
+        .onChange(of: store.devices.map(\.id)) { old, ids in
+            for id in old where !ids.contains(id) { ThemeStore.shared.forget(id) }
+            // Removed from its own System page: there is nothing left to show there.
+            if let open = path.first, !ids.contains(open.id) { path = [] }
+        }
+    }
+
+    private var welcome: some View {
+        VStack(spacing: 14) {
+            LCDLabel(text: "Pigeon Remote", size: 34)
+            Text("Scan the code on a new Pigeon's screen, or tap + to find one on this network.")
+                .font(Theme.ui(16)).foregroundStyle(Theme.secondaryText)
+                .multilineTextAlignment(.center)
+            Button { showScanner = true } label: {
+                Label("Scan Code", systemImage: "qrcode.viewfinder")
+                    .font(Theme.uiBold(17)).foregroundStyle(.black)
+                    .frame(maxWidth: 320).padding(.vertical, 14)
+                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity).padding(.top, 40)
     }
 }
 
@@ -122,7 +147,7 @@ struct DeviceRow: View {
     }
 }
 
-/// One Pigeon: clock settings, what it is playing, display and theme, visualizer, sports, system.
+/// One Pigeon: its clock settings (a live copy of its screen) and System.
 struct DeviceDetailView: View {
     @EnvironmentObject private var store: DeviceStore
     let device: KnownDevice
@@ -136,19 +161,14 @@ struct DeviceDetailView: View {
 }
 
 private struct DevicePage: View {
-    @EnvironmentObject private var store: DeviceStore
     @EnvironmentObject private var setup: SetupCoordinator
-    @Environment(\.dismiss) private var dismiss
     @StateObject private var settings: PigeonSettingsModel
+    @StateObject private var live: PigeonLiveModel
     let client: PigeonClient
     let device: KnownDevice
 
-    @State private var info: DeviceInfo?
     @State private var capabilities: Capabilities?
-    @State private var status: DeviceStatus?
-    @State private var name = ""
     @State private var errorText: String?
-    @State private var confirmRemove = false
     /// Setup on the device is not finished (the user left the wizard with "Later").
     @State private var setupPending = false
     /// The Pigeon has no TMDb key and this app couldn't give it one: no artwork until it has one.
@@ -158,6 +178,7 @@ private struct DevicePage: View {
 
     init(client: PigeonClient, device: KnownDevice) {
         _settings = StateObject(wrappedValue: PigeonSettingsModel(client: client))
+        _live = StateObject(wrappedValue: PigeonLiveModel(client: client))
         self.client = client
         self.device = device
     }
@@ -173,32 +194,29 @@ private struct DevicePage: View {
                     if !reachable { offlineBanner }
                     if setupPending { finishSetup }
                     if tmdbMissing && reachable { artworkOff }
-                    if hasSettings {
-                        NavigationLink { ClockSettingsView(model: settings) } label: {
-                            PigeonClockSettingsButton(settings: settings.data)
-                        }
+                    NavigationLink {
+                        PigeonClockSettingsView(live: live, settings: settings, caps: caps, device: device)
+                    } label: { screenButton }
                         .buttonStyle(.plain)
-                    }
-                    PlayingNowSection(device: device)
-                    if hasSettings || caps.contains("display_brightness") {
-                        CollapsibleTile(title: "Display and Theme") { displayAndTheme }
-                    }
-                    if caps.contains("viz") {
-                        linkTile("Visualizer", "Pick the visualizer, and Viz Lock") { VisualizerView(client: client) }
-                    }
-                    if caps.contains("sports") {
-                        linkTile("Sports", "Scores, followed teams and today's games") { SportsView(client: client) }
-                    }
-                    CollapsibleTile(title: "System") { system }
+                        .disabled(capabilities == nil)
+                    NavigationLink {
+                        SystemView(settings: settings, live: live, client: client, device: device, caps: caps) {
+                            reload += 1
+                        }
+                    } label: { systemButton }
+                        .buttonStyle(.plain)
                     if let e = errorText ?? settings.errorText {
                         Text(e).font(Theme.ui(13)).foregroundStyle(Theme.bad)
                     }
                 }
+                // On an iPad the Pigeon's screen would otherwise fill the whole page.
+                .frame(maxWidth: 640).frame(maxWidth: .infinity)
                 .padding(Theme.gutter)
             }
+            .refreshable { await load() }
         }
-        .toolbar { if settings.busy { ToolbarItem(placement: .topBarTrailing) { ProgressView() } } }
         .task(id: reload) { await load() }
+        .task(id: caps) { await live.follow(caps: caps) }
         // Back in reach: read everything again. While out of reach, check every few seconds.
         .onChange(of: reachable) { _, now in if now { reload += 1 } }
         .task(id: reachable) {
@@ -210,16 +228,38 @@ private struct DevicePage: View {
         .onChange(of: settings.data) { _, d in
             if let d { ThemeStore.shared.remember(ThemeStore.key(for: d), for: device.id) }
         }
-        .alert("Remove \(device.name)?", isPresented: $confirmRemove) {
-            Button("Remove", role: .destructive) {
-                Task {
-                    await store.unpair(device)
-                    ThemeStore.shared.forget(device.id)
-                    dismiss()
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("The Pigeon keeps working. Add it again with its on-screen code.") }
+    }
+
+    /// The way into the clock's settings, drawn as what the Pigeon's own screen shows right now.
+    private var screenButton: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            buttonTitle(device.product == "marquee" ? "Pigeon Marquee Settings" : "Pigeon Clock Settings")
+            // Out of reach nobody knows what it is showing; the clock is always true.
+            ScreenPreview(kind: reachable ? live.showing : .clock, live: live, settings: settings.data,
+                          mirror: reachable)
+        }
+        .tile()
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var systemButton: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            buttonTitle("System")
+            Text("Display and theme, name, rooms, privacy and updates")
+                .font(Theme.ui(13)).foregroundStyle(Theme.secondaryText)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tile()
+        .contentShape(Rectangle())
+    }
+
+    private func buttonTitle(_ text: String) -> some View {
+        HStack {
+            LCDLabel(text: text, size: 18, color: Theme.accent)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").foregroundStyle(Theme.inactive)
+        }
     }
 
     private var reachable: Bool { Connectivity.shared.isReachable(device.id) }
@@ -272,119 +312,11 @@ private struct DevicePage: View {
         .tile()
     }
 
-    private func linkTile<Destination: View>(_ title: String, _ note: String,
-                                             @ViewBuilder to destination: @escaping () -> Destination) -> some View {
-        NavigationLink(destination: destination) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    LCDLabel(text: title, size: 18, color: Theme.accent)
-                    Text(note).font(Theme.ui(13)).foregroundStyle(Theme.secondaryText)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(Theme.inactive)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading).tile()
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: Display and Theme: brightness, then the theme color (which this app wears too)
-
-    @ViewBuilder private var displayAndTheme: some View {
-        if caps.contains("display_brightness") {
-            BrightnessControl(client: client).id(reload)
-        }
-        if hasSettings {
-            if let d = settings.data {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Color").font(Theme.ui(13)).foregroundStyle(Theme.secondaryText)
-                    ColorSwatches(model: settings, data: d)
-                }
-            } else {
-                placeholder
-            }
-        }
-    }
-
-    // MARK: System: name, rooms, privacy (sharing, history), feedback, status, update / factory reset / restart, remove
-
-    @ViewBuilder private var system: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Name").font(Theme.ui(13)).foregroundStyle(Theme.secondaryText)
-            TextField("Name", text: $name)
-                .font(Theme.uiBold(18))
-                .submitLabel(.done)
-                .onSubmit { Task { await rename() } }
-                .padding(10)
-                .background(Theme.tileRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        if caps.contains("rooms") {
-            Divider().overlay(Theme.inactive)
-            RoomsCard(client: client, canReset: caps.contains("room_reset"), embedded: true).id(reload)
-        }
-        Divider().overlay(Theme.inactive)
-        if caps.contains("history") || caps.contains("privacy") {
-            NavigationLink { PrivacyView(client: client, caps: caps) } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Privacy").font(Theme.uiBold(16)).foregroundStyle(.white)
-                        Text(caps.contains("privacy") ? "Data sharing and now playing history."
-                             : "Now playing history.")
-                            .font(Theme.ui(12)).foregroundStyle(Theme.secondaryText)
-                            .multilineTextAlignment(.leading)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right").foregroundStyle(Theme.inactive)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            Divider().overlay(Theme.inactive)
-        }
-        FeedbackButton(device: device, pigeonVersion: settings.data?.version ?? info?.version)
-        Divider().overlay(Theme.inactive)
-        VStack(alignment: .leading, spacing: 8) {
-            row("Now playing", reachable ? (status?.nowPlaying?.title ?? "Nothing") : "Not connected")
-            row("Version", settings.data?.version ?? info?.version ?? "—")
-            row("Address", "\(device.host):\(device.port)")
-        }
-        if caps.contains("restart") || caps.contains("update") || caps.contains("factory_reset") {
-            MaintenanceControls(client: client, caps: caps) { Task { await afterReset() } }
-        }
-        Button(role: .destructive) { confirmRemove = true } label: {
-            Text("Remove from this device").font(Theme.uiBold(16))
-                .frame(maxWidth: .infinity).padding(.vertical, 12)
-                .foregroundStyle(Theme.bad)
-                .background(Theme.tileRaised, in: Capsule())
-        }
-    }
-
-    @ViewBuilder private var placeholder: some View {
-        if settings.errorText == nil {
-            ProgressView().frame(maxWidth: .infinity)
-        }
-    }
-
-    private func row(_ k: String, _ v: String) -> some View {
-        HStack {
-            Text(k).font(Theme.ui(15)).foregroundStyle(Theme.secondaryText)
-            Spacer()
-            Text(v).font(Theme.uiBold(15)).foregroundStyle(.white).multilineTextAlignment(.trailing)
-        }
-    }
-
     private func load() async {
-        // Each on its own: out of reach, the kept answers still fill the page while live ones fail.
-        async let i = try? client.device()
-        async let k = try? client.capabilities()
-        async let s = try? client.status()
-        let (newInfo, newCaps, newStatus) = await (i, k, s)
-        if let newInfo { info = newInfo }
-        if let newCaps { capabilities = newCaps }
-        status = newStatus
-        if name.isEmpty || newInfo != nil { name = info?.name ?? device.name }
+        // Out of reach, the kept answers still fill the page while live ones fail.
+        if let new = try? await client.capabilities() { capabilities = new }
         // Unreachable is said once, by the banner, not again as an error at the foot of the page.
-        errorText = info == nil && capabilities == nil && reachable
+        errorText = capabilities == nil && reachable
             ? "Couldn't load \(device.name)'s settings. Pull down to try again." : nil
         if hasSettings {
             await settings.load()
@@ -398,41 +330,24 @@ private struct DevicePage: View {
         }
     }
 
-    /// After a factory reset nothing the page shows may come from before it: forget the kept answers
-    /// and re-read now and again while the Pigeon finishes resetting (it replies before it is done).
-    private func afterReset() async {
-        ResponseCache.remove(device.id)
-        settings.forget()
-        info = nil
-        status = nil
-        name = ""
-        for delay in [0.0, 2.5, 6.0] {
-            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
-            ResponseCache.remove(device.id)
-            reload += 1
-        }
-    }
-
-    private func rename() async {
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty, trimmed != device.name else { return }
-        do {
-            let updated: DeviceInfo = try await client.send("PATCH", "/device", body: ["name": trimmed])
-            store.rename(id: device.id, to: updated.name)
-            errorText = nil
-        } catch { errorText = error.localizedDescription }
-    }
 }
 
 /// The clock: 12 / 24 hour, face, °F / °C, zip code and time zone.
 struct ClockSettingsView: View {
     @ObservedObject var model: PigeonSettingsModel
+    @ObservedObject var live: PigeonLiveModel
+    /// The Pigeon can be locked to its clock (`screens`).
+    let canLock: Bool
 
     var body: some View {
         ZStack {
             Theme.canvas.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    if canLock {
+                        LockTile(kind: .clock, note: "Shows only the clock. Turn it off to bring back the screens you had on.",
+                                 live: live)
+                    }
                     if let d = model.data {
                         VStack(alignment: .leading, spacing: 14) {
                             OptionRow(model: model, data: d, key: "time_format", title: "Hours",
@@ -448,112 +363,15 @@ struct ClockSettingsView: View {
                     } else if model.errorText == nil {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
                     }
-                    if let e = model.errorText { Text(e).font(Theme.ui(13)).foregroundStyle(Theme.bad) }
+                    if let e = model.errorText ?? live.errorText { Text(e).font(Theme.ui(13)).foregroundStyle(Theme.bad) }
                 }
                 .padding(Theme.gutter)
             }
         }
-        .navigationTitle("Clock Settings")
+        .navigationTitle("Clock")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if model.busy { ToolbarItem(placement: .topBarTrailing) { ProgressView() } } }
         .task { if model.data == nil { await model.load() } }
-    }
-}
-
-/// A settings tile that folds down to its title; starts collapsed.
-private struct CollapsibleTile<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
-    @State private var expanded = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Button { withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() } } label: {
-                HStack {
-                    LCDLabel(text: title, size: 18, color: Theme.accent)
-                    Spacer()
-                    Image(systemName: "chevron.down")
-                        .rotationEffect(.degrees(expanded ? 180 : 0))
-                        .foregroundStyle(Theme.inactive)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
-            if expanded { content }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .tile()
-        // Keeps the contents inside the tile while it grows or shrinks.
-        .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
-    }
-}
-
-/// The device page's way into the clock's settings, drawn as Pigeon's digital clock:
-/// date, HH:MM:SS and the 60 second boxes that fill as the minute goes by.
-struct PigeonClockSettingsButton: View {
-    /// Supplies the device's 12 / 24 hour choice and time zone; this device's are used until it loads.
-    let settings: PigeonSettings?
-
-    private var timeZone: TimeZone {
-        settings?.timezone.flatMap(TimeZone.init(identifier:)) ?? .current
-    }
-
-    private var uses24h: Bool { settings?.options["time_format"] == "24" }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                LCDLabel(text: "Clock Settings", size: 18, color: Theme.accent)
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(Theme.inactive)
-            }
-            TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                VStack(spacing: 8) {
-                    Text(Self.format(ctx.date, "EEEE, MMMM d", timeZone))
-                        .font(Theme.uiBold(15)).foregroundStyle(Theme.secondaryText)
-                    LCDLabel(text: Self.format(ctx.date, uses24h ? "HH:mm:ss" : "h:mm:ss", timeZone),
-                             size: 72, color: Theme.accent)
-                        .lineLimit(1).minimumScaleFactor(0.5)
-                    SecondsBoxes(filled: Self.second(ctx.date, timeZone) + 1)
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .accessibilityHidden(true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .tile()
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Clock Settings")
-    }
-
-    private static func format(_ date: Date, _ pattern: String, _ tz: TimeZone) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = tz
-        f.dateFormat = pattern
-        return f.string(from: date)
-    }
-
-    private static func second(_ date: Date, _ tz: TimeZone) -> Int {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = tz
-        return cal.component(.second, from: date)
-    }
-}
-
-/// Pigeon's seconds track: 60 boxes, the elapsed ones lit (":00" lights one, ":59" all 60).
-private struct SecondsBoxes: View {
-    let filled: Int
-
-    var body: some View {
-        HStack(spacing: 1.5) {
-            ForEach(0..<60, id: \.self) { i in
-                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                    .fill(i < filled ? Theme.accent : Theme.inactive.opacity(0.6))
-            }
-        }
-        .frame(height: 16)
     }
 }
 
@@ -935,7 +753,7 @@ struct OptionRow: View {
 }
 
 /// The theme colors as large tiles (three across). Picking one themes the Pigeon and this app.
-private struct ColorSwatches: View {
+struct ColorSwatches: View {
     @ObservedObject var model: PigeonSettingsModel
     let data: PigeonSettings
 
@@ -948,7 +766,8 @@ private struct ColorSwatches: View {
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
             ForEach(choices, id: \.self) { key in
-                let selected = ThemeStore.key(for: data) == key
+                // In dark mode no color is the theme (the app wears red); the tiles stay pickable.
+                let selected = data.options["color_format"] != "dark" && ThemeStore.key(for: data) == key
                 Button { Task { await model.setColor(key) } } label: {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(ThemeStore.color(for: key))

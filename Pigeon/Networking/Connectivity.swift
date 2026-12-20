@@ -33,7 +33,7 @@ final class Connectivity {
 enum ResponseCache {
     /// GET paths worth keeping, by their first segment.
     private static let cachedRoots: Set<String> = [
-        "device", "capabilities", "pigeon-settings", "rooms", "display", "visualizer", "sports", "history", "privacy", "setup",
+        "device", "capabilities", "pigeon-settings", "rooms", "display", "visualizer", "sports", "screens", "history", "privacy", "setup",
     ]
     /// Under a cached root, but live or too short-lived to show from memory.
     private static let uncachedPaths: Set<String> = ["/sports/games"]

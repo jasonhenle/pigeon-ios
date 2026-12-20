@@ -195,7 +195,7 @@ struct PigeonClient {
                     // come back from the cache). A reply that is the resource itself is kept in its place.
                     ResponseCache.invalidate(id, root: ResponseCache.rootSegment(path))
                 }
-                // PATCH /pigeon-settings, /display, /visualizer, /sports and /device reply with the GET body.
+                // PATCH /pigeon-settings, /display, /visualizer, /screens, /sports and /device reply with the GET body.
                 let patchedWhole = req.httpMethod == "PATCH" && path.split(separator: "/").count == 1
                     && ResponseCache.isCacheable(path) && !data.isEmpty
                 if cacheable || patchedWhole {
@@ -277,6 +277,15 @@ struct PigeonClient {
 
     /// Ends setup: the device drops its "Continue on your device" screen.
     func completeSetup() async throws -> SetupInfo { try await send("POST", "/setup/complete") }
+
+    // MARK: Wi-Fi over the setup hotspot
+
+    func wifi() async throws -> WifiStatus { try await send("GET", "/wifi", timeout: 5) }
+
+    /// The Pigeon answers 202 at once, then leaves its hotspot to join (this connection drops).
+    func joinWifi(ssid: String, password: String) async throws -> WifiStatus {
+        try await send("PUT", "/wifi", body: WifiJoinRequest(ssid: ssid, password: password))
+    }
 
     func device() async throws -> DeviceInfo { try await send("GET", "/device") }
     func capabilities() async throws -> Capabilities { try await send("GET", "/capabilities") }
@@ -448,7 +457,13 @@ struct PigeonClient {
         try await send("PATCH", "/display", body: DisplayPatch(brightness: percent))
     }
 
-    // MARK: Sports
+    // MARK: Screens, visualizer and sports
+
+    func screens() async throws -> ScreensState { try await send("GET", "/screens") }
+
+    func patchScreens(_ patch: ScreensPatch) async throws -> ScreensState {
+        try await send("PATCH", "/screens", body: patch)
+    }
 
     func visualizer() async throws -> VisualizerState { try await send("GET", "/visualizer") }
 
@@ -495,8 +510,9 @@ struct PigeonClient {
                         throw PigeonError.api(status: http.statusCode, code: "events", message: "Event stream refused.")
                     }
                     var parser = SSEParser()
-                    for try await line in bytes.lines {
-                        if let ev = parser.feed(line: line) { continuation.yield(ev) }
+                    // Not `bytes.lines`: it drops the blank line that ends each event.
+                    for try await byte in bytes {
+                        if let ev = parser.feed(byte: byte) { continuation.yield(ev) }
                     }
                     continuation.finish()
                 } catch let e as URLError where e.code == .cancelled && !Task.isCancelled
@@ -521,9 +537,18 @@ private struct AnyEncodable: Encodable {
 struct SSEParser {
     private var event = ""
     private var data = ""
+    private var line: [UInt8] = []
     private static let decoder: JSONDecoder = {
         let d = JSONDecoder(); d.keyDecodingStrategy = .convertFromSnakeCase; return d
     }()
+
+    /// Takes the stream as it arrives, splitting it into lines (`\n` or `\r\n`).
+    mutating func feed(byte: UInt8) -> DeviceEvent? {
+        guard byte == UInt8(ascii: "\n") else { line.append(byte); return nil }
+        if line.last == UInt8(ascii: "\r") { line.removeLast() }
+        defer { line.removeAll(keepingCapacity: true) }
+        return feed(line: String(decoding: line, as: UTF8.self))
+    }
 
     mutating func feed(line: String) -> DeviceEvent? {
         if line.hasPrefix(":") { return nil }  // keepalive comment

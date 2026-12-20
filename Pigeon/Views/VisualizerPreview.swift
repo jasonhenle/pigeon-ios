@@ -94,7 +94,7 @@ struct VisualizerPreview: View {
         }
         .aspectRatio(VisualizerPreviews.aspect, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .task(id: accent) {
+        .task(id: "\(style)|\(accent)") {
             let color = ThemeStore.colors[accent] ?? ThemeStore.colors[ThemeStore.defaultKey]!
             frames = await VisualizerPreviews.frames(style: style, color: color) ?? []
         }

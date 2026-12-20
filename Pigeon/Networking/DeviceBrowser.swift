@@ -77,7 +77,7 @@ final class DeviceBrowser: ObservableObject {
     }
 }
 
-private final class ResumeOnce {
+private final class ResumeOnce: @unchecked Sendable {
     private var cont: CheckedContinuation<(host: String, port: Int)?, Never>?
     private let lock = NSLock()
     init(_ c: CheckedContinuation<(host: String, port: Int)?, Never>) { cont = c }

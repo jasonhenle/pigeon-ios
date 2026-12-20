@@ -84,6 +84,8 @@ enum Theme {
     static let tileRaised = Color(hex: 0x2E2A2B)
     static let inactive = Color(hex: 0x404040)
     static var accent: Color { ThemeStore.shared.accent }
+    /// A switch that is on: the accent, except white, which would hide the switch's white knob.
+    static var switchOn: Color { ThemeStore.shared.accentKey == "white" ? secondaryText : accent }
     static let ok = Color(hex: 0x58FF00)
     static let bad = Color(hex: 0xFF0000)
     static let secondaryText = Color(hex: 0x9A9A9A)
