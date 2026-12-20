@@ -62,13 +62,21 @@ struct NowPlayingArtView: View {
     /// The Now Playing screen preview: the logo sits in the Pigeon's own title-treatment box
     /// (``NowPlayingGeometry/titleBox``) at the size the Pigeon draws it, not a thumbnail's.
     var pigeonScreen = false
+    /// False under the Pigeon's full-screen clock (CLOCK): the backdrop only, no title or track text.
+    var showsTitle = true
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
                 Color.black
                 background.frame(width: geo.size.width, height: geo.size.height).clipped()
-                if isMusic { trackText(geo.size) } else { titleLogo(geo.size) }
+                if !showsTitle {
+                    EmptyView()
+                } else if isMusic {
+                    trackText(geo.size)
+                } else {
+                    titleLogo(geo.size)
+                }
             }
         }
         .aspectRatio(aspect, contentMode: .fit)
@@ -187,10 +195,11 @@ struct NowPlayingArtView: View {
 
 extension NowPlayingArtView {
     init(nowPlaying np: NowPlaying, client: PigeonClient?, compact: Bool = false,
-         aspect: CGFloat = 16.0 / 9.0, backdrop: Bool = true, pigeonScreen: Bool = false) {
+         aspect: CGFloat = 16.0 / 9.0, backdrop: Bool = true, pigeonScreen: Bool = false,
+         showsTitle: Bool = true) {
         self.init(title: np.title ?? "", subtitle: np.isMusic ? np.musicSubtitle : "", artwork: np.artwork,
                   isMusic: np.isMusic, client: client, compact: compact, aspect: aspect, backdrop: backdrop,
-                  pigeonScreen: pigeonScreen)
+                  pigeonScreen: pigeonScreen, showsTitle: showsTitle)
     }
 }
 

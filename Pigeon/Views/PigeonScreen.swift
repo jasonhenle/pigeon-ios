@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // Small live copies of what a Pigeon's screen shows, drawn in its own 1280 x 800 design space
 // (positions match the device's clocksaver and scoreboard) and scaled to fit.
@@ -222,6 +223,7 @@ private struct VisualizerScreen: View {
 /// A made-up title, for when nothing is playing.
 private struct SampleNowPlayingScreen: View {
     var backdrop = true
+    var showsTitle = true
 
     var body: some View {
         ZStack {
@@ -232,10 +234,12 @@ private struct SampleNowPlayingScreen: View {
             }
             // In the Pigeon's title-treatment box, as wide as it allows, like a real title.
             let box = NowPlayingGeometry.titleBox
+            if showsTitle {
             Text("MOVIE TITLE").font(Theme.uiBold(400)).foregroundStyle(.white)
                 .lineLimit(1).minimumScaleFactor(0.05)
                 .frame(width: box.width, height: box.height)
                 .position(x: box.midX, y: box.midY)
+            }
         }
     }
 }
@@ -247,7 +251,7 @@ struct NowPlayingLook: Equatable {
     /// Dark mode: the whole display in shades of red on black, and no backdrop.
     var dark = false
     var backdrop = true
-    /// Pigeon's clock in place of the status bar and the running time.
+    /// Pigeon's full-screen clock in place of Now Playing (title, status bar and running time).
     var clock = false
 
     init(_ settings: PigeonSettings?) {
@@ -259,7 +263,8 @@ struct NowPlayingLook: Equatable {
 }
 
 /// Now Playing as the Pigeon draws it: the art (or a made-up title), then the status bar and
-/// running time live along the bottom, or Pigeon's clock there instead.
+/// running time live along the bottom. Set to CLOCK, the backdrop alone with Pigeon's big
+/// full-screen clock on it.
 struct NowPlayingScreenPreview: View {
     @ObservedObject var live: PigeonLiveModel
     let settings: PigeonSettings?
@@ -270,9 +275,9 @@ struct NowPlayingScreenPreview: View {
         ZStack {
             if let np {
                 NowPlayingArtView(nowPlaying: np, client: live.client, aspect: 1.6, backdrop: look.backdrop,
-                                  pigeonScreen: true)
+                                  pigeonScreen: true, showsTitle: !look.clock)
             } else {
-                PigeonScreenFrame { SampleNowPlayingScreen(backdrop: look.backdrop) }
+                PigeonScreenFrame { SampleNowPlayingScreen(backdrop: look.backdrop, showsTitle: !look.clock) }
             }
         }
         .overlay {
@@ -306,7 +311,7 @@ extension PlaybackClock {
 
 /// Zone 4 / 5 of Now Playing, in the Pigeon's 1280 x 800 design space (zone 11 layout):
 /// the running time over the right of the status bar, the elapsed time riding the playhead,
-/// the app under the bar. Or, set to CLOCK, Pigeon's clock in their place.
+/// the app under the bar. Or, set to CLOCK, Pigeon's full-screen clock over the dimmed backdrop.
 struct NowPlayingStatusLayer: View {
     let look: NowPlayingLook
     let playback: PlaybackClock?
@@ -334,7 +339,8 @@ struct NowPlayingStatusLayer: View {
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(white: 0.5))
                 .overlay(alignment: .leading) {
-                    Rectangle().fill(Theme.accent).frame(width: bar.width * progress)
+                    // The UI color; white in dark mode (the brightest red once the frame goes red).
+                    Rectangle().fill(look.dark ? Color.white : Theme.accent).frame(width: bar.width * progress)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .frame(width: bar.width, height: bar.height)
@@ -349,7 +355,7 @@ struct NowPlayingStatusLayer: View {
             if let playback {
                 let trt = playback.live ? "LIVE" : playback.remaining(at: now).map { "-" + PlaybackClock.timecode($0) }
                 if let trt {
-                    Text(trt).font(Theme.lcd(128)).foregroundStyle(Theme.accent).fixedSize()
+                    Text(trt).font(Theme.lcd(128)).foregroundStyle(.white).fixedSize()
                         .shadow(color: .black.opacity(0.7), radius: 14)
                         .position(trtCenter)
                 }
@@ -365,18 +371,27 @@ struct NowPlayingStatusLayer: View {
         }
     }
 
-    /// Pigeon's zone-5 clock: the time on a disc seen edge-on, ringed in the theme color.
+    /// Pigeon's full-screen clock (0.13.38): the backdrop dimmed as on the paused screen, and one
+    /// big white Digital-7 time centered on it, like view_circles' `_render_fullscreen_clock`.
     private func clock(_ time: PigeonTime) -> some View {
-        ZStack {
-            Ellipse().fill(Color.black)
-            Ellipse().strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 26, dash: [5, 6]))
-                .padding(4)
-            Ellipse().strokeBorder(Color(white: 0.3), lineWidth: 6)
-            Ellipse().fill(Color.black).padding(.horizontal, 270).padding(.vertical, 26)
-            Text(time.text(time.uses24h ? "HH:mm" : "h:mma")).font(Theme.uiBold(68)).foregroundStyle(.white).fixedSize()
+        let label = time.text(time.uses24h ? "HH:mm" : "h:mm")
+        return ZStack {
+            // compose_pausesaver_backdrop_bgr keeps 72% of the backdrop's brightness.
+            Color.black.opacity(0.28)
+            Text(label).font(Theme.lcd(Self.clockFontSize(label))).foregroundStyle(.white).fixedSize()
         }
-        .frame(width: 1190, height: 110)
-        .position(x: 640, y: 712)
+        .frame(width: 1280, height: 800)
+    }
+
+    /// The font size Pigeon draws `label` at: its all-8 template fitted to 88% of the width and
+    /// half the height, so the size holds from one minute to the next.
+    static func clockFontSize(_ label: String) -> CGFloat {
+        let probe: CGFloat = 200
+        guard let font = UIFont(name: "Digital-7", size: probe) else { return 300 }
+        let template = String(label.map { $0.isNumber ? "8" : $0 }) as NSString
+        let width = template.size(withAttributes: [.font: font]).width
+        let height = max(1, font.capHeight)
+        return probe * min(1280 * 0.88 / max(1, width), 800 * 0.5 / height)
     }
 }
 
