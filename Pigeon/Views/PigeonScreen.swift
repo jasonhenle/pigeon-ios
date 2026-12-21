@@ -371,13 +371,12 @@ struct NowPlayingStatusLayer: View {
         }
     }
 
-    /// Pigeon's full-screen clock (0.13.38): the backdrop dimmed as on the paused screen, and one
+    /// Pigeon's full-screen clock: Now Playing's own backdrop, unchanged, and one
     /// big white Digital-7 time centered on it, like view_circles' `_render_fullscreen_clock`.
     private func clock(_ time: PigeonTime) -> some View {
         let label = time.text(time.uses24h ? "HH:mm" : "h:mm")
+        // The backdrop under it is Now Playing's own, already dimmed (NowPlayingArtView).
         return ZStack {
-            // compose_pausesaver_backdrop_bgr keeps 72% of the backdrop's brightness.
-            Color.black.opacity(0.28)
             Text(label).font(Theme.lcd(Self.clockFontSize(label))).foregroundStyle(.white).fixedSize()
         }
         .frame(width: 1280, height: 800)

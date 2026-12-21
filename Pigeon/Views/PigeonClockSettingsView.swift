@@ -182,10 +182,25 @@ struct NowPlayingLookControls: View {
                         .pickerStyle(.segmented)
                         .disabled(settings.busy)
                         Text(d.options["np_info"] == "clock"
-                             ? "Pigeon's clock along the bottom, in place of the status bar and running time."
+                             ? "Pigeon's big clock over the backdrop, in place of Now Playing."
                              : "The status bar and running time along the bottom.")
                             .font(Theme.ui(12)).foregroundStyle(Theme.secondaryText)
                     }
+                }
+                if d.optionValues["np_clock_peek"] != nil {
+                    let clockOn = d.options["np_info"] == "clock"
+                    Toggle(isOn: Binding(get: { d.options["np_clock_peek"] != "off" },
+                                         set: { v in Task { await settings.setOption("np_clock_peek", v ? "on" : "off") } })) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            LCDLabel(text: "Auto Clock", size: 18, color: Theme.accent)
+                            Text(clockOn ? "The clock is always up with Clock on."
+                                 : "Every 15 minutes, the clock takes over Now Playing for a few seconds.")
+                                .font(Theme.ui(12)).foregroundStyle(Theme.secondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .tint(Theme.switchOn)
+                    .disabled(clockOn || settings.busy)
                 }
             }
             if let e = settings.errorText { Text(e).font(Theme.ui(13)).foregroundStyle(Theme.bad) }
