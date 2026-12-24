@@ -207,8 +207,10 @@ private struct VisualizerScreen: View {
 
     var body: some View {
         ZStack {
+            // Previews leave out the top of the Pigeon's screen, so they stand on its bottom edge.
             VisualizerPreview(sheet: sheet)
                 .frame(width: 1280)
+                .frame(height: 800, alignment: .bottom)
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 LCDTime(text: PigeonTime(ctx.date, settings).clock, size: 310)
                     .opacity(0.3).position(x: 640, y: 160)
