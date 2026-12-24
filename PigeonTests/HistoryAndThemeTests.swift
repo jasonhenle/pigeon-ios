@@ -157,11 +157,21 @@ final class HistoryAndThemeTests: XCTestCase {
         XCTAssertEqual(VisualizerNames.display("Analog VU"), "Analog VU")
     }
 
-    func testEveryRotationStyleHasAPreviewSheet() {
+    func testEveryRotationVisualizerHasAPreviewSheet() {
         for style in ["dots", "arc_vu", "sweep_vu", "bars", "faux_31"] {
-            XCTAssertTrue(VisualizerPreviews.hasPreview(style: style), style)
+            XCTAssertEqual(VisualizerPreviews.sheet(style: style, name: "Any Name"), style)
         }
-        XCTAssertFalse(VisualizerPreviews.hasPreview(style: "nope"))
+        XCTAssertNil(VisualizerPreviews.sheet(style: "nope", name: "Nope"))
+    }
+
+    func testVisualizersSharingAStyleHaveTheirOwnPreviews() async {
+        XCTAssertEqual(VisualizerPreviews.sheet(style: "fire_pixel", name: "Pixel Blaze"), "fire_pixel_pixel_blaze")
+        XCTAssertEqual(VisualizerPreviews.sheet(style: "fire_pixel", name: "LED Fire"), "fire_pixel_led_fire")
+        XCTAssertNil(VisualizerPreviews.sheet(style: "fire_pixel", name: "My Fire"), "better none than the wrong one")
+        for sheet in ["fire_pixel_pixel_blaze", "fire_pixel_led_fire"] {
+            let frames = await VisualizerPreviews.frames(sheet: sheet, color: 0xFF5CA8)
+            XCTAssertEqual(frames?.count, 30, sheet)
+        }
     }
 
     func testPreviewRecolorSwapsOnlyTheMarkerBlue() throws {

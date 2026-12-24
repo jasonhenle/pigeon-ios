@@ -41,7 +41,7 @@ struct ScreenPreview: View {
             case .nowPlaying:
                 NowPlayingScreenPreview(live: live, settings: settings)
             case .visualizer:
-                PigeonScreenFrame { VisualizerScreen(style: style, settings: settings) }
+                PigeonScreenFrame { VisualizerScreen(sheet: sheet, settings: settings) }
             case .sports:
                 PigeonScreenFrame { ScoreboardScreen(game: live.sports?.board ?? .sample, settings: settings) }
             }
@@ -49,9 +49,9 @@ struct ScreenPreview: View {
         .accessibilityHidden(true)
     }
 
-    private var style: String {
+    private var sheet: String {
         let v = live.visualizers
-        return v?.presets.first { $0.index == v?.active }?.style ?? "dots"
+        return v?.presets.first { $0.index == v?.active }.flatMap { VisualizerPreviews.sheet(style: $0.style, name: $0.name) } ?? "dots"
     }
 }
 
@@ -202,12 +202,12 @@ private struct AnalogFace: View {
 
 /// The visualizer with the dimmed time up behind it. It dances to its own loop, not to the room's audio.
 private struct VisualizerScreen: View {
-    let style: String
+    let sheet: String
     let settings: PigeonSettings?
 
     var body: some View {
         ZStack {
-            VisualizerPreview(style: VisualizerPreviews.hasPreview(style: style) ? style : "dots")
+            VisualizerPreview(sheet: sheet)
                 .frame(width: 1280)
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 LCDTime(text: PigeonTime(ctx.date, settings).clock, size: 310)

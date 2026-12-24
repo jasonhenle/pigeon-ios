@@ -67,8 +67,8 @@ struct VisualizerView: View {
     private func card(_ preset: VisualizerPreset, active: Bool) -> some View {
         Button { Task { await model.select(preset) } } label: {
             VStack(alignment: .leading, spacing: 10) {
-                if VisualizerPreviews.hasPreview(style: preset.style) {
-                    VisualizerPreview(style: preset.style)
+                if let sheet = VisualizerPreviews.sheet(style: preset.style, name: preset.name) {
+                    VisualizerPreview(sheet: sheet)
                 }
                 HStack {
                     Text(VisualizerNames.display(preset.name)).font(Theme.uiBold(16)).foregroundStyle(.white)

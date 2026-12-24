@@ -3,7 +3,8 @@ import UIKit
 
 /// The looping previews beside each visualizer's name.
 ///
-/// Each style ships as a sprite sheet (`Resources/VizPreviews/viz_<style>.png`, built by
+/// Each ships as a sprite sheet (`Resources/VizPreviews/viz_<style>.png`, or
+/// `viz_<style>_<name>.png` where several visualizers share a style, built by
 /// `pigeon/tools_build_viz_previews.py` from the device's own renderer) in which the theme
 /// color is drawn as pure blue. `recolor` swaps that blue for the Pigeon's theme color, so
 /// one sheet serves every color; greys, whites and the meters' red are left alone.
@@ -16,18 +17,22 @@ enum VisualizerPreviews {
 
     @MainActor private static var cache: [String: [CGImage]] = [:]
 
-    static func hasPreview(style: String) -> Bool { sheetURL(style) != nil }
-
-    private static func sheetURL(_ style: String) -> URL? {
-        Bundle.main.url(forResource: "viz_\(style)", withExtension: "png")
+    /// The sheet for a visualizer: its own if it has one, else its style's; nil when there is neither.
+    static func sheet(style: String, name: String) -> String? {
+        let slug = name.lowercased().split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }.joined(separator: "_")
+        return ["\(style)_\(slug)", style].first { sheetURL($0) != nil }
     }
 
-    /// The frames of a style's loop in a theme color (`0xRRGGBB`); nil for a style with no sheet.
+    private static func sheetURL(_ sheet: String) -> URL? {
+        Bundle.main.url(forResource: "viz_\(sheet)", withExtension: "png")
+    }
+
+    /// The frames of a sheet's loop in a theme color (`0xRRGGBB`); nil when there is no such sheet.
     @MainActor
-    static func frames(style: String, color: UInt32) async -> [CGImage]? {
-        let key = "\(style)|\(color)"
+    static func frames(sheet: String, color: UInt32) async -> [CGImage]? {
+        let key = "\(sheet)|\(color)"
         if let hit = cache[key] { return hit }
-        guard let url = sheetURL(style) else { return nil }
+        guard let url = sheetURL(sheet) else { return nil }
         let made = await Task.detached(priority: .userInitiated) { () -> [CGImage]? in
             guard let sheet = UIImage(contentsOfFile: url.path)?.cgImage,
                   let tinted = recolor(sheet, to: color) else { return nil }
@@ -76,7 +81,7 @@ enum VisualizerPreviews {
 
 /// One visualizer, playing. Every preview on screen reads the same clock, so they move together.
 struct VisualizerPreview: View {
-    let style: String
+    let sheet: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var frames: [CGImage] = []
 
@@ -94,9 +99,9 @@ struct VisualizerPreview: View {
         }
         .aspectRatio(VisualizerPreviews.aspect, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .task(id: "\(style)|\(accent)") {
+        .task(id: "\(sheet)|\(accent)") {
             let color = ThemeStore.colors[accent] ?? ThemeStore.colors[ThemeStore.defaultKey]!
-            frames = await VisualizerPreviews.frames(style: style, color: color) ?? []
+            frames = await VisualizerPreviews.frames(sheet: sheet, color: color) ?? []
         }
         .accessibilityHidden(true)
     }

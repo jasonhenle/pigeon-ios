@@ -41,6 +41,7 @@
 		A884DEFFC0BD3F4E90925229 /* viz_faux_31.png in Resources */ = {isa = PBXBuildFile; fileRef = C808434DA7231B7171C63696 /* viz_faux_31.png */; };
 		AF5399D2D85DF969548FAF17 /* ScreensTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1192DF785B52161E06A3BE /* ScreensTests.swift */; };
 		B4338EC714F34F7680AED4E2 /* HistoryAndThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42D357C93B72DD143598DA8B /* HistoryAndThemeTests.swift */; };
+		B44C99E8BBE1E53673856DEF /* viz_fire_pixel_led_fire.png in Resources */ = {isa = PBXBuildFile; fileRef = 4828EF4D246A6D753BE5178D /* viz_fire_pixel_led_fire.png */; };
 		B70ECBB9789D30E3898B9C3E /* PigeonLiveModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E713BACA851BF2B2DE50F75 /* PigeonLiveModel.swift */; };
 		BA418D08B1E52DB68D427A69 /* SetupCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2B8C5EB22D046A0BB075792 /* SetupCoordinator.swift */; };
 		BACE4B6A690A450AA2921D9F /* TmdbProvisioner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3609F0EF49B4B9FA95BDF323 /* TmdbProvisioner.swift */; };
@@ -50,6 +51,7 @@
 		D1A19699BDD38496E382E2F4 /* FeedbackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 334DA9919C813F4187602246 /* FeedbackView.swift */; };
 		D31D243110E497C175787245 /* DevicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63ECFBD1CCB8CB5A1B062300 /* DevicesView.swift */; };
 		D45C89CC4C6B55C1F424BB92 /* VisualizerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 417BC2EAA7CAADD62359ABFB /* VisualizerView.swift */; };
+		D902F4C10D05B405E40A9884 /* viz_fire_pixel_pixel_blaze.png in Resources */ = {isa = PBXBuildFile; fileRef = 84A47B0C95CD2B7A10090276 /* viz_fire_pixel_pixel_blaze.png */; };
 		DBB05F56D8050FFF4ED59A7E /* viz_arc_vu.png in Resources */ = {isa = PBXBuildFile; fileRef = 9EA8A9025257D64FA3BE5CD6 /* viz_arc_vu.png */; };
 		E70DB177052A319EB162F2BE /* SharpSansSemibold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 4A64913793A2F88E121414D0 /* SharpSansSemibold.otf */; };
 		E7C44B821D29E10AFA2F9D80 /* SystemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C018038EFBAE2AD62B4D1BE6 /* SystemView.swift */; };
@@ -90,12 +92,14 @@
 		40F938D02692D7D45891F5A1 /* AddDeviceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddDeviceView.swift; sourceTree = "<group>"; };
 		417BC2EAA7CAADD62359ABFB /* VisualizerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisualizerView.swift; sourceTree = "<group>"; };
 		42D357C93B72DD143598DA8B /* HistoryAndThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryAndThemeTests.swift; sourceTree = "<group>"; };
+		4828EF4D246A6D753BE5178D /* viz_fire_pixel_led_fire.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = viz_fire_pixel_led_fire.png; sourceTree = "<group>"; };
 		4A64913793A2F88E121414D0 /* SharpSansSemibold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = SharpSansSemibold.otf; sourceTree = "<group>"; };
 		5013FC18FF49E1805AE52DBA /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
 		63ECFBD1CCB8CB5A1B062300 /* DevicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevicesView.swift; sourceTree = "<group>"; };
 		6D4599757517B08DCCC7F2C3 /* Digital-7.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Digital-7.ttf"; sourceTree = "<group>"; };
 		77E2740B58302EDC20F72920 /* VisualizerPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisualizerPreview.swift; sourceTree = "<group>"; };
 		7A77ACCD83710B7EF97D506A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		84A47B0C95CD2B7A10090276 /* viz_fire_pixel_pixel_blaze.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = viz_fire_pixel_pixel_blaze.png; sourceTree = "<group>"; };
 		879FEA07AC8F52D43232C8F1 /* HotspotJoiner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotspotJoiner.swift; sourceTree = "<group>"; };
 		8C65045E40B6726CB54509F0 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
 		97C8B7D63F9A818EDBB0E7E8 /* SportsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportsView.swift; sourceTree = "<group>"; };
@@ -207,6 +211,8 @@
 				C0C2071EF7144C69A2CC9B31 /* viz_bars.png */,
 				FAADB577C64EEA85B39818FF /* viz_dots.png */,
 				C808434DA7231B7171C63696 /* viz_faux_31.png */,
+				4828EF4D246A6D753BE5178D /* viz_fire_pixel_led_fire.png */,
+				84A47B0C95CD2B7A10090276 /* viz_fire_pixel_pixel_blaze.png */,
 				DC9D0A8E84FD5A69BF77BAC8 /* viz_sweep_vu.png */,
 			);
 			path = VizPreviews;
@@ -363,6 +369,8 @@
 				085075C1A7203E1A848FAB94 /* viz_bars.png in Resources */,
 				5BF96AD4AF54CA4295A7FD48 /* viz_dots.png in Resources */,
 				A884DEFFC0BD3F4E90925229 /* viz_faux_31.png in Resources */,
+				B44C99E8BBE1E53673856DEF /* viz_fire_pixel_led_fire.png in Resources */,
+				D902F4C10D05B405E40A9884 /* viz_fire_pixel_pixel_blaze.png in Resources */,
 				7B548CDC0A420E9D5A714883 /* viz_sweep_vu.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -504,7 +512,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 32;
+				CURRENT_PROJECT_VERSION = 33;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -517,7 +525,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.1.32;
+				MARKETING_VERSION = 0.1.33;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -582,7 +590,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 32;
+				CURRENT_PROJECT_VERSION = 33;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -601,7 +609,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.1.32;
+				MARKETING_VERSION = 0.1.33;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
